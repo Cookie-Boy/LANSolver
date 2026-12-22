@@ -108,6 +108,63 @@ def semantic_rules(name, value):
                     metric["firstReceivedAt"] is None
                     and metric["lastReceivedAt"] is None
                 )
+    elif name == "TaskAssignment":
+        length = value["endExclusive"] - value["startInclusive"]
+        assert 0 <= value["partIndex"] < value["parts"] <= min(value["steps"], 128)
+        assert length > 0 and value["endExclusive"] <= value["steps"]
+        if value["status"] == "SUCCEEDED":
+            assert value["error"] is None and value["receivedAt"] is not None
+            assert math.isfinite(value["sum"]) and 2 * length <= value["sum"] <= 4 * length
+            assert value["elapsedMs"] is not None
+        elif value["status"] == "FAILED":
+            assert value["sum"] is None and value["error"] is not None
+            assert value["receivedAt"] is not None and value["elapsedMs"] is not None
+        else:
+            assert all(value[key] is None for key in ("sum", "error", "receivedAt", "elapsedMs"))
+    elif name == "TaskJob":
+        assert value["parts"] <= min(value["steps"], 128)
+        assert value["maxWorkers"] <= min(2, len(value["nodeIds"]))
+        assert value["nodeIds"] == sorted(set(value["nodeIds"]))
+        subtasks = value["subtasks"]
+        assert len(subtasks) == value["parts"]
+        assert [s["partIndex"] for s in subtasks] == list(range(value["parts"]))
+        assert subtasks[0]["startInclusive"] == 0
+        assert subtasks[-1]["endExclusive"] == value["steps"]
+        for left, right in zip(subtasks, subtasks[1:]):
+            assert left["endExclusive"] == right["startInclusive"]
+        assert value["completedParts"] == sum(s["status"] == "SUCCEEDED" for s in subtasks)
+        for part in subtasks:
+            a = part["assignment"]
+            if a is None:
+                assert part["status"] in ("PENDING", "ABORTED")
+            else:
+                semantic_rules("TaskAssignment", a)
+                assert a["jobId"] == value["jobId"] and a["subtaskId"] == part["subtaskId"]
+                assert a["nodeId"] in value["nodeIds"] and a["steps"] == value["steps"]
+                assert a["parts"] == value["parts"]
+                for key in ("partIndex", "startInclusive", "endExclusive"):
+                    assert a[key] == part[key]
+                assert part["status"] == ("RUNNING" if a["status"] == "ACTIVE" else a["status"])
+        if value["status"] == "SUCCEEDED":
+            assert value["completedParts"] == value["parts"]
+            assert value["error"] is None and math.isfinite(value["result"])
+            assert value["finishedAt"] is not None
+        else:
+            assert value["result"] is None
+            if value["status"] == "FAILED":
+                assert value["error"] is not None and value["finishedAt"] is not None
+            else:
+                assert value["error"] is None and value["finishedAt"] is None
+    elif name in ("TaskJobList", "TaskWorkerList"):
+        item_schema = "TaskJob" if name == "TaskJobList" else "TaskWorker"
+        for item in value["items"]:
+            semantic_rules(item_schema, item)
+    elif name == "TaskWorker":
+        if value["state"] == "IDLE":
+            assert value["assignmentId"] is None and value["reason"] is None
+        if value["state"] == "BUSY":
+            assert value["assignmentId"] is not None
+            assert value["reason"] in ("BUSY", "ASSIGNMENT_ABORTED")
     elif name == "History":
         keys = []
         for stored in value["items"]:

@@ -1,10 +1,11 @@
 openapi: 3.1.0
 info:
   title: LANSolver HTTP contract
-  version: 1.0.0
-  description: 'Контракт мониторинга: реализованы GET /api/health и операции /api/v1. Все JSON объекты закрыты (неизвестные
-    поля отклоняются); версия URI меняется при несовместимых изменениях. Ошибки межполевых инвариантов:
-    400. Только доверенная LAN, HTTP без аутентификации; UUID не удостоверяет отправителя.'
+  version: 1.1.0
+  description: Реализованы мониторинг и серверные задачи pi-midpoint v1. JSON-объекты закрыты, тело до 256 KiB,
+    application/json UTF-8, строгие UUID v4. HTTP без аутентификации для доверенной LAN. Сессия worker — идентификатор
+    поколения процесса, не защита доступа. Deadline и автоматическая терминализация незавершённых Job при сбоях
+    будут добавлены позднее; текущая версия отклоняет старые/просроченные сессии и не переназначает части.
 servers:
 - url: http://localhost:8080
   description: В LAN заменить localhost на адрес Linux-сервера.
@@ -17,6 +18,9 @@ tags:
   description: Приём и чтение снимков.
 - name: Analysis
   description: 'Текущая версия: анализ и полный CSV фиксированного окна.'
+- name: Tasks
+  description: Реализованное серверное ядро задач и контракт Java worker; проверено HTTP-клиентом, без физического
+    worker.
 security: []
 paths:
   /api/health:
@@ -50,9 +54,9 @@ paths:
       - Nodes
       summary: Создать или обновить сведения об узле
       x-implementation-stage: 3
-      description: 'Идемпотентный upsert. Создание/обновление: 200. registeredAt сохраняется, история
-        не очищается; свежесть не обновляется. Повторить при старте и изменении сведений. Идентификатор
-        не является секретом или средством аутентификации.'
+      description: 'Идемпотентный upsert. Создание/обновление: 200. registeredAt сохраняется, история не очищается;
+        свежесть не обновляется. Повторить при старте и изменении сведений. Идентификатор не является секретом или
+        средством аутентификации.'
       requestBody:
         required: true
         content:
@@ -109,8 +113,8 @@ paths:
       - Nodes
       summary: Список узлов с текущим состоянием
       x-implementation-stage: 3
-      description: Все зарегистрированные узлы, сортировка nodeId ASC. Для локальной установки до 20 узлов;
-        пагинация списка пока не требуется. До регистрации items=[].
+      description: Все зарегистрированные узлы, сортировка nodeId ASC. Для локальной установки до 20 узлов; пагинация
+        списка пока не требуется. До регистрации items=[].
       responses:
         '200':
           description: Список; единый evaluatedAt для всех узлов.
@@ -137,11 +141,10 @@ paths:
       - Measurements
       summary: Принять один снимок зарегистрированного узла
       x-implementation-stage: 3
-      description: '201 после атомарной записи. Одинаковый measurementId и одинаковое содержимое для этого
-        узла: 200 с исходным receivedAt; другое содержимое: 409. Порядок ключей JSON незначим. Дубликат
-        не обновляет свежесть. Часы узла могут ошибаться: сервер сохраняет measuredAt как есть, фильтрует
-        историю и считает свежесть по receivedAt. Тело >256 KiB: 413; Content-Type application/json, иначе
-        415.'
+      description: '201 после атомарной записи. Одинаковый measurementId и одинаковое содержимое для этого узла:
+        200 с исходным receivedAt; другое содержимое: 409. Порядок ключей JSON незначим. Дубликат не обновляет свежесть.
+        Часы узла могут ошибаться: сервер сохраняет measuredAt как есть, фильтрует историю и считает свежесть по
+        receivedAt. Тело >256 KiB: 413; Content-Type application/json, иначе 415.'
       requestBody:
         required: true
         content:
@@ -190,8 +193,8 @@ paths:
       - Measurements
       summary: История узла по времени приёма сервером
       x-implementation-stage: 3
-      description: 'from < to, окно <=24 h. Параметры from/to/limit неизменны между страницами; cursor
-        непрозрачен, привязан к узлу и этим параметрам. Неверный cursor/диапазон: 400.'
+      description: 'from < to, окно <=24 h. Параметры from/to/limit неизменны между страницами; cursor непрозрачен,
+        привязан к узлу и этим параметрам. Неверный cursor/диапазон: 400.'
       parameters:
       - name: from
         in: query
@@ -257,10 +260,10 @@ paths:
       - Analysis
       summary: Полная сводка наблюдений окна
       x-implementation-stage: 5
-      description: 'from < to, окно <=24h. Полная выборка одного snapshot БД, включая >20000 записей.
-        Считаются только сохранённые на момент generatedAt измерения. Средние sum(known)/knownCount без
-        весов, включая 0; null исключаются раздельно для CPU/RAM. Ничего не восстанавливается через разрывы.
-        Нагрузка O(N), только явно выбранный узел. Формулы и ограничения: docs/architecture.md.'
+      description: 'from < to, окно <=24h. Полная выборка одного snapshot БД, включая >20000 записей. Считаются
+        только сохранённые на момент generatedAt измерения. Средние sum(known)/knownCount без весов, включая 0;
+        null исключаются раздельно для CPU/RAM. Ничего не восстанавливается через разрывы. Нагрузка O(N), только
+        явно выбранный узел. Формулы и ограничения: docs/architecture.md.'
       responses:
         '200':
           description: Сводка окна, даже если оно пусто.
@@ -302,14 +305,13 @@ paths:
       - Analysis
       summary: Полный CSV сохранённой истории окна
       x-implementation-stage: 5
-      description: 'from < to, окно <=24h. Один snapshot БД, полная выгрузка без лимита страниц. До заголовков
-        файл полностью готовится во временном каталоге, после ответа удаляется. UTF-8 BOM, RFC4180, CRLF;
-        пустое поле — null/неприменимо. Типы строк: measurement (CPU/RAM один раз), filesystem (только
-        один том, CPU/RAM пусты), summary (границы UTC, generatedAt, контрольные количества). filesystems_state=unknown/empty/present.
-        Порядок receivedAt, measurementId, ordinal тома. Текст, начинающийся с пробелов/контролов и =
-        + - @, получает префикс апострофа перед CSV-экранированием. Точная структура и пример: docs/architecture.md
-        и examples/history.csv. Отсутствие итогового summary или несоответствие количеств означает неполную
-        выгрузку.'
+      description: 'from < to, окно <=24h. Один snapshot БД, полная выгрузка без лимита страниц. До заголовков файл
+        полностью готовится во временном каталоге, после ответа удаляется. UTF-8 BOM, RFC4180, CRLF; пустое поле
+        — null/неприменимо. Типы строк: measurement (CPU/RAM один раз), filesystem (только один том, CPU/RAM пусты),
+        summary (границы UTC, generatedAt, контрольные количества). filesystems_state=unknown/empty/present. Порядок
+        receivedAt, measurementId, ordinal тома. Текст, начинающийся с пробелов/контролов и = + - @, получает префикс
+        апострофа перед CSV-экранированием. Точная структура и пример: docs/architecture.md и examples/history.csv.
+        Отсутствие итогового summary или несоответствие количеств означает неполную выгрузку.'
       responses:
         '200':
           description: Полный CSV, включая header и summary при пустой истории.
@@ -346,6 +348,640 @@ paths:
           $ref: '#/components/responses/NotFound'
         '500':
           $ref: '#/components/responses/InternalError'
+  /api/v1/modules:
+    get:
+      operationId: listModules
+      tags:
+      - Tasks
+      summary: Доступный вычислительный модуль
+      description: ''
+      responses:
+        '200':
+          description: Доступный вычислительный модуль
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskModuleList'
+              examples:
+                task-modules:
+                  $ref: '#/components/examples/task-modules'
+        '400':
+          description: 'Некорректный JSON/UUID/число/поле; код BAD_REQUEST. Неизвестный модуль или версия: UNSUPPORTED_MODULE.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskError'
+              example:
+                code: BAD_REQUEST
+                message: 'Некорректный JSON/UUID/число/поле; код BAD_REQUEST. Неизвестный модуль или версия: UNSUPPORTED_MODULE.'
+        '500':
+          description: Ошибка сервера. Для claim/result/регистрации повторять неизменный запрос; POST jobs не идемпотентен.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskError'
+              example:
+                code: INTERNAL_ERROR
+                message: Ошибка сервера. Для claim/result/регистрации повторять неизменный запрос; POST jobs не
+                  идемпотентен.
+  /api/v1/jobs:
+    post:
+      operationId: createJob
+      tags:
+      - Tasks
+      summary: Создать задачу и сохранить канонические части
+      description: Создание Job/Subtask атомарно. Выбранные узлы, maxWorkers и совместимый модуль учитываются сразу;
+        допуск по свежим метрикам/RAM будет добавлен позднее. Повтор POST создаёт новую Job.
+      responses:
+        '201':
+          description: Создать задачу и сохранить канонические части
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskJob'
+              examples:
+                task-job-queued:
+                  $ref: '#/components/examples/task-job-queued'
+          headers:
+            Location:
+              description: Относительный URI созданной Job.
+              schema:
+                type: string
+              example: /api/v1/jobs/a89a27ea-c74d-4f21-8e83-35bc30e9e2ee
+        '400':
+          description: 'Некорректный JSON/UUID/число/поле; код BAD_REQUEST. Неизвестный модуль или версия: UNSUPPORTED_MODULE.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskError'
+              example:
+                code: BAD_REQUEST
+                message: 'Некорректный JSON/UUID/число/поле; код BAD_REQUEST. Неизвестный модуль или версия: UNSUPPORTED_MODULE.'
+        '500':
+          description: Ошибка сервера. Для claim/result/регистрации повторять неизменный запрос; POST jobs не идемпотентен.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskError'
+              example:
+                code: INTERNAL_ERROR
+                message: Ошибка сервера. Для claim/result/регистрации повторять неизменный запрос; POST jobs не
+                  идемпотентен.
+        '413':
+          description: Тело больше 256 KiB.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskError'
+              example:
+                code: PAYLOAD_TOO_LARGE
+                message: Тело больше 256 KiB.
+        '415':
+          description: Требуется application/json UTF-8.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskError'
+              example:
+                code: UNSUPPORTED_MEDIA_TYPE
+                message: Требуется application/json UTF-8.
+        '404':
+          description: Один из выбранных Node не зарегистрирован.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskError'
+              example:
+                code: NODE_NOT_FOUND
+                message: Один из выбранных Node не зарегистрирован.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TaskCreateJob'
+            examples:
+              task-create:
+                $ref: '#/components/examples/task-create'
+    get:
+      operationId: listJobs
+      tags:
+      - Tasks
+      summary: Последние задачи в порядке создания (новые первыми)
+      description: Полные детали не более limit последних задач. Пагинация не предусмотрена в alpha.
+      responses:
+        '200':
+          description: Последние задачи в порядке создания (новые первыми)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskJobList'
+              examples:
+                task-job-list:
+                  $ref: '#/components/examples/task-job-list'
+        '400':
+          description: 'Некорректный JSON/UUID/число/поле; код BAD_REQUEST. Неизвестный модуль или версия: UNSUPPORTED_MODULE.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskError'
+              example:
+                code: BAD_REQUEST
+                message: 'Некорректный JSON/UUID/число/поле; код BAD_REQUEST. Неизвестный модуль или версия: UNSUPPORTED_MODULE.'
+        '500':
+          description: Ошибка сервера. Для claim/result/регистрации повторять неизменный запрос; POST jobs не идемпотентен.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskError'
+              example:
+                code: INTERNAL_ERROR
+                message: Ошибка сервера. Для claim/result/регистрации повторять неизменный запрос; POST jobs не
+                  идемпотентен.
+      parameters:
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
+  /api/v1/jobs/{jobId}:
+    parameters:
+    - name: jobId
+      in: path
+      required: true
+      schema: &id001
+        $ref: '#/components/schemas/Uuid'
+    get:
+      operationId: getJob
+      tags:
+      - Tasks
+      summary: Сохранённые параметры, прогресс, назначения, итог и ошибка Job
+      description: ''
+      responses:
+        '200':
+          description: Сохранённые параметры, прогресс, назначения, итог и ошибка Job
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskJob'
+              examples:
+                task-job-queued:
+                  $ref: '#/components/examples/task-job-queued'
+                task-job-succeeded:
+                  $ref: '#/components/examples/task-job-succeeded'
+                task-job-failed:
+                  $ref: '#/components/examples/task-job-failed'
+        '400':
+          description: 'Некорректный JSON/UUID/число/поле; код BAD_REQUEST. Неизвестный модуль или версия: UNSUPPORTED_MODULE.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskError'
+              example:
+                code: BAD_REQUEST
+                message: 'Некорректный JSON/UUID/число/поле; код BAD_REQUEST. Неизвестный модуль или версия: UNSUPPORTED_MODULE.'
+        '500':
+          description: Ошибка сервера. Для claim/result/регистрации повторять неизменный запрос; POST jobs не идемпотентен.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskError'
+              example:
+                code: INTERNAL_ERROR
+                message: Ошибка сервера. Для claim/result/регистрации повторять неизменный запрос; POST jobs не
+                  идемпотентен.
+        '404':
+          description: Job с таким UUID отсутствует.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskError'
+              example:
+                code: JOB_NOT_FOUND
+                message: Job с таким UUID отсутствует.
+  /api/v1/workers:
+    get:
+      operationId: listWorkers
+      tags:
+      - Tasks
+      summary: Worker отдельно от телеметрии Node
+      description: Не более limit записей, registeredAt DESC, nodeId ASC. state/reason вычисляются при чтении. IDLE
+        ещё не гарантирует допуск по метрикам.
+      responses:
+        '200':
+          description: Worker отдельно от телеметрии Node
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskWorkerList'
+              examples:
+                task-worker-list:
+                  $ref: '#/components/examples/task-worker-list'
+        '400':
+          description: 'Некорректный JSON/UUID/число/поле; код BAD_REQUEST. Неизвестный модуль или версия: UNSUPPORTED_MODULE.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskError'
+              example:
+                code: BAD_REQUEST
+                message: 'Некорректный JSON/UUID/число/поле; код BAD_REQUEST. Неизвестный модуль или версия: UNSUPPORTED_MODULE.'
+        '500':
+          description: Ошибка сервера. Для claim/result/регистрации повторять неизменный запрос; POST jobs не идемпотентен.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskError'
+              example:
+                code: INTERNAL_ERROR
+                message: Ошибка сервера. Для claim/result/регистрации повторять неизменный запрос; POST jobs не
+                  идемпотентен.
+      parameters:
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 100
+  /api/v1/workers/{nodeId}:
+    parameters:
+    - name: nodeId
+      in: path
+      required: true
+      schema: *id001
+    put:
+      operationId: registerWorker
+      tags:
+      - Tasks
+      summary: Зарегистрировать или точно повторить регистрацию экземпляра
+      description: 200 и server-generated sessionId. Точный повтор живого instanceId с теми же полями возвращает
+        ту же сессию без продления heartbeat. После истечения 20 с или перезапуска сервера новая сессия выдаётся
+        только свободному узлу. Занятый старый слот не перехватывается; автоматическая обработка отказов — будущий
+        этап. UUID/сессия не аутентифицируют узел.
+      responses:
+        '200':
+          description: Зарегистрировать или точно повторить регистрацию экземпляра
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskWorker'
+              examples:
+                task-worker:
+                  $ref: '#/components/examples/task-worker'
+        '400':
+          description: 'Некорректный JSON/UUID/число/поле; код BAD_REQUEST. Неизвестный модуль или версия: UNSUPPORTED_MODULE.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskError'
+              example:
+                code: BAD_REQUEST
+                message: 'Некорректный JSON/UUID/число/поле; код BAD_REQUEST. Неизвестный модуль или версия: UNSUPPORTED_MODULE.'
+        '500':
+          description: Ошибка сервера. Для claim/result/регистрации повторять неизменный запрос; POST jobs не идемпотентен.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskError'
+              example:
+                code: INTERNAL_ERROR
+                message: Ошибка сервера. Для claim/result/регистрации повторять неизменный запрос; POST jobs не
+                  идемпотентен.
+        '413':
+          description: Тело больше 256 KiB.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskError'
+              example:
+                code: PAYLOAD_TOO_LARGE
+                message: Тело больше 256 KiB.
+        '415':
+          description: Требуется application/json UTF-8.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskError'
+              example:
+                code: UNSUPPORTED_MEDIA_TYPE
+                message: Требуется application/json UTF-8.
+        '404':
+          description: Сначала требуется регистрация collector Node.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskError'
+              example:
+                code: NODE_NOT_FOUND
+                message: Сначала требуется регистрация collector Node.
+        '409':
+          description: 'Другой живой instanceId: WORKER_ALREADY_RUNNING; изменение полей того же экземпляра: REGISTRATION_CONFLICT;
+            старый слот удерживается: WORKER_BUSY.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskError'
+              example:
+                code: WORKER_ALREADY_RUNNING
+                message: 'Другой живой instanceId: WORKER_ALREADY_RUNNING; изменение полей того же экземпляра: REGISTRATION_CONFLICT;
+                  старый слот удерживается: WORKER_BUSY.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TaskRegistration'
+            examples:
+              task-register:
+                $ref: '#/components/examples/task-register'
+  /api/v1/workers/{nodeId}/heartbeat:
+    parameters:
+    - name: nodeId
+      in: path
+      required: true
+      schema: *id001
+    post:
+      operationId: workerHeartbeat
+      tags:
+      - Tasks
+      summary: Обновить серверное время heartbeat и подтвердить локальное состояние
+      description: 'IDLE/null не завершает ACTIVE: нужен результат. Для ABORTED слот освобождается только IDLE/null
+        после окончания локального расчёта. BUSY/assignmentId для ABORTED продлевает сессию и возвращает reason=ASSIGNMENT_ABORTED.
+        Допускается запоздавший BUSY для уже принятого результата той же сессии, если узел не занят новым назначением;
+        слот не занимается снова.'
+      responses:
+        '200':
+          description: Обновить серверное время heartbeat и подтвердить локальное состояние
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskWorker'
+              examples:
+                task-worker:
+                  $ref: '#/components/examples/task-worker'
+        '400':
+          description: 'Некорректный JSON/UUID/число/поле; код BAD_REQUEST. Неизвестный модуль или версия: UNSUPPORTED_MODULE.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskError'
+              example:
+                code: BAD_REQUEST
+                message: 'Некорректный JSON/UUID/число/поле; код BAD_REQUEST. Неизвестный модуль или версия: UNSUPPORTED_MODULE.'
+        '500':
+          description: Ошибка сервера. Для claim/result/регистрации повторять неизменный запрос; POST jobs не идемпотентен.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskError'
+              example:
+                code: INTERNAL_ERROR
+                message: Ошибка сервера. Для claim/result/регистрации повторять неизменный запрос; POST jobs не
+                  идемпотентен.
+        '413':
+          description: Тело больше 256 KiB.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskError'
+              example:
+                code: PAYLOAD_TOO_LARGE
+                message: Тело больше 256 KiB.
+        '415':
+          description: Требуется application/json UTF-8.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskError'
+              example:
+                code: UNSUPPORTED_MEDIA_TYPE
+                message: Требуется application/json UTF-8.
+        '404':
+          description: 'Worker отсутствует; неизвестный assignmentId: ASSIGNMENT_NOT_FOUND.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskError'
+              example:
+                code: WORKER_NOT_FOUND
+                message: 'Worker отсутствует; неизвестный assignmentId: ASSIGNMENT_NOT_FOUND.'
+        '409':
+          description: 'Старая/чужая сессия: SESSION_STALE; возраст >20 с: SESSION_EXPIRED; IDLE при ACTIVE: WORKER_BUSY;
+            чужое назначение: ASSIGNMENT_MISMATCH.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskError'
+              example:
+                code: SESSION_STALE
+                message: 'Старая/чужая сессия: SESSION_STALE; возраст >20 с: SESSION_EXPIRED; IDLE при ACTIVE: WORKER_BUSY;
+                  чужое назначение: ASSIGNMENT_MISMATCH.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TaskHeartbeat'
+            examples:
+              task-heartbeat-idle:
+                $ref: '#/components/examples/task-heartbeat-idle'
+              task-heartbeat-busy:
+                $ref: '#/components/examples/task-heartbeat-busy'
+  /api/v1/workers/{nodeId}/claim:
+    parameters:
+    - name: nodeId
+      in: path
+      required: true
+      schema: *id001
+    post:
+      operationId: claimAssignment
+      tags:
+      - Tasks
+      summary: Атомарно получить часть или повторить текущее назначение
+      description: Повтор claim до результата возвращает то же назначение. Один слот на worker, одно назначение
+        на Subtask, без переназначения. Из подходящих по выбранному nodeId и maxWorkers Job выбирается первая по
+        FIFO с доступной частью; номер части минимальный. Проверки RAM/свежей телеметрии пока отсутствуют. claim
+        не продлевает heartbeat.
+      responses:
+        '200':
+          description: Атомарно получить часть или повторить текущее назначение
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskAssignment'
+              examples:
+                task-assignment:
+                  $ref: '#/components/examples/task-assignment'
+        '400':
+          description: 'Некорректный JSON/UUID/число/поле; код BAD_REQUEST. Неизвестный модуль или версия: UNSUPPORTED_MODULE.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskError'
+              example:
+                code: BAD_REQUEST
+                message: 'Некорректный JSON/UUID/число/поле; код BAD_REQUEST. Неизвестный модуль или версия: UNSUPPORTED_MODULE.'
+        '500':
+          description: Ошибка сервера. Для claim/result/регистрации повторять неизменный запрос; POST jobs не идемпотентен.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskError'
+              example:
+                code: INTERNAL_ERROR
+                message: Ошибка сервера. Для claim/result/регистрации повторять неизменный запрос; POST jobs не
+                  идемпотентен.
+        '413':
+          description: Тело больше 256 KiB.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskError'
+              example:
+                code: PAYLOAD_TOO_LARGE
+                message: Тело больше 256 KiB.
+        '415':
+          description: Требуется application/json UTF-8.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskError'
+              example:
+                code: UNSUPPORTED_MEDIA_TYPE
+                message: Требуется application/json UTF-8.
+        '404':
+          description: Worker не зарегистрирован.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskError'
+              example:
+                code: WORKER_NOT_FOUND
+                message: Worker не зарегистрирован.
+        '409':
+          description: 'Старая сессия: SESSION_STALE; heartbeat >20 с: SESSION_EXPIRED; прерванный, ещё не освобождённый
+            слот: ASSIGNMENT_INACTIVE; чужая принадлежность: ASSIGNMENT_MISMATCH.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskError'
+              example:
+                code: SESSION_STALE
+                message: 'Старая сессия: SESSION_STALE; heartbeat >20 с: SESSION_EXPIRED; прерванный, ещё не освобождённый
+                  слот: ASSIGNMENT_INACTIVE; чужая принадлежность: ASSIGNMENT_MISMATCH.'
+        '204':
+          description: 'Нет доступной части: нет выбранной Job, все части заняты/завершены или достигнут maxWorkers.
+            Пустое тело. Повтор через 0.5–1 с; heartbeat независимо каждые 5 с.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TaskSession'
+            examples:
+              task-session:
+                $ref: '#/components/examples/task-session'
+  /api/v1/assignments/{assignmentId}/result:
+    parameters:
+    - name: assignmentId
+      in: path
+      required: true
+      schema: *id001
+    put:
+      operationId: putAssignmentResult
+      tags:
+      - Tasks
+      summary: Принять успешный результат или вычислительную ошибку ровно один раз
+      description: Проверка сессии выполняется до проверки повтора. Точный повтор в актуальной живой сессии возвращает
+        неизменный receipt и не меняет прогресс/сумму. На успехе слот освобождается, после всех частей агрегируется
+        итог. Ошибка FAILED терминально завершает Job и прерывает оставшиеся части; другие работающие узлы сохраняют
+        слоты до heartbeat IDLE. Результат ABORTED/старой сессии не принимается. Восстановление Job после потери
+        worker/перезапуска и deadline ещё не реализовано.
+      responses:
+        '200':
+          description: Принять успешный результат или вычислительную ошибку ровно один раз
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskReceipt'
+              examples:
+                task-receipt:
+                  $ref: '#/components/examples/task-receipt'
+        '400':
+          description: 'Некорректный JSON/UUID/число/поле; код BAD_REQUEST. Неизвестный модуль или версия: UNSUPPORTED_MODULE.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskError'
+              example:
+                code: BAD_REQUEST
+                message: 'Некорректный JSON/UUID/число/поле; код BAD_REQUEST. Неизвестный модуль или версия: UNSUPPORTED_MODULE.'
+        '500':
+          description: Ошибка сервера. Для claim/result/регистрации повторять неизменный запрос; POST jobs не идемпотентен.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskError'
+              example:
+                code: INTERNAL_ERROR
+                message: Ошибка сервера. Для claim/result/регистрации повторять неизменный запрос; POST jobs не
+                  идемпотентен.
+        '413':
+          description: Тело больше 256 KiB.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskError'
+              example:
+                code: PAYLOAD_TOO_LARGE
+                message: Тело больше 256 KiB.
+        '415':
+          description: Требуется application/json UTF-8.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskError'
+              example:
+                code: UNSUPPORTED_MEDIA_TYPE
+                message: Требуется application/json UTF-8.
+        '404':
+          description: 'Назначение отсутствует; неизвестный nodeId worker: WORKER_NOT_FOUND.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskError'
+              example:
+                code: ASSIGNMENT_NOT_FOUND
+                message: 'Назначение отсутствует; неизвестный nodeId worker: WORKER_NOT_FOUND.'
+        '409':
+          description: 'Другие данные принятого результата: RESULT_CONFLICT; чужой node/session: ASSIGNMENT_MISMATCH;
+            старая сессия: SESSION_STALE; просроченная: SESSION_EXPIRED; прерванное назначение: ASSIGNMENT_INACTIVE;
+            терминальная Job: JOB_TERMINAL.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskError'
+              example:
+                code: RESULT_CONFLICT
+                message: 'Другие данные принятого результата: RESULT_CONFLICT; чужой node/session: ASSIGNMENT_MISMATCH;
+                  старая сессия: SESSION_STALE; просроченная: SESSION_EXPIRED; прерванное назначение: ASSIGNMENT_INACTIVE;
+                  терминальная Job: JOB_TERMINAL.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TaskResult'
+            examples:
+              task-result-success:
+                $ref: '#/components/examples/task-result-success'
+              task-result-failure:
+                $ref: '#/components/examples/task-result-failure'
 components:
   schemas:
     Uuid:
@@ -439,10 +1075,10 @@ components:
           $ref: '#/components/schemas/Bytes'
         freeBytes:
           $ref: '#/components/schemas/Bytes'
-      description: 'Физическая RAM. available — оценка памяти, доступной новым приложениям без swap (включая
-        возвращаемые кэши и с учётом резервов ОС); free — буквально незанятые страницы. Если значения
-        известны: total > 0, 0 <= free <= total, 0 <= available <= total. Отношение available и free не
-        ограничивается. Не подменять available значением free.'
+      description: 'Физическая RAM. available — оценка памяти, доступной новым приложениям без swap (включая возвращаемые
+        кэши и с учётом резервов ОС); free — буквально незанятые страницы. Если значения известны: total > 0, 0
+        <= free <= total, 0 <= available <= total. Отношение available и free не ограничивается. Не подменять available
+        значением free.'
     Filesystem:
       type: object
       additionalProperties: false
@@ -458,8 +1094,8 @@ components:
           type: string
           minLength: 1
           maxLength: 4096
-          description: Каноническая точка монтирования Linux или путь тома Windows, например / либо C:\;
-            уникальна в снимке узла.
+          description: Каноническая точка монтирования Linux или путь тома Windows, например / либо C:\; уникальна
+            в снимке узла.
         device:
           type:
           - string
@@ -473,15 +1109,15 @@ components:
           maxLength: 64
         totalBytes:
           $ref: '#/components/schemas/Bytes'
-          description: Общая ёмкость файловой системы/тома, не ограниченная квотой учётной записи. Если
-            корректный источник недоступен — null.
+          description: Общая ёмкость файловой системы/тома, не ограниченная квотой учётной записи. Если корректный
+            источник недоступен — null.
         freeBytes:
           $ref: '#/components/schemas/Bytes'
         availableBytes:
           $ref: '#/components/schemas/Bytes'
-      description: 'Локальная файловая система/том. free — все свободные блоки; available — доступные
-        учётной записи сборщика. Если известны: 0 <= available <= free <= total, total > 0. Изменение
-        точки монтирования означает другой ряд истории.'
+      description: 'Локальная файловая система/том. free — все свободные блоки; available — доступные учётной записи
+        сборщика. Если известны: 0 <= available <= free <= total, total > 0. Изменение точки монтирования означает
+        другой ряд истории.'
     Measurement:
       type: object
       additionalProperties: false
@@ -507,12 +1143,12 @@ components:
           maxItems: 128
           items:
             $ref: '#/components/schemas/Filesystem'
-          description: null — перечисление недоступно; [] — пригодных локальных томов нет. При ошибке
-            отдельного тома его счётчики null. Исключить псевдо-ФС, tmpfs, сетевые/съёмные тома; включать
-            локальные постоянные тома Windows/Linux.
-      description: Один снимок. measuredAt — конец CPU-интервала по часам узла. Все поля обязательны;
-        недоступные значения передаются null, никогда 0 вместо ошибки. Верхний предел тела 256 KiB UTF-8.
-        Все числа конечны; NaN/Infinity недопустимы.
+          description: null — перечисление недоступно; [] — пригодных локальных томов нет. При ошибке отдельного
+            тома его счётчики null. Исключить псевдо-ФС, tmpfs, сетевые/съёмные тома; включать локальные постоянные
+            тома Windows/Linux.
+      description: Один снимок. measuredAt — конец CPU-интервала по часам узла. Все поля обязательны; недоступные
+        значения передаются null, никогда 0 вместо ошибки. Верхний предел тела 256 KiB UTF-8. Все числа конечны;
+        NaN/Infinity недопустимы.
     Receipt:
       type: object
       additionalProperties: false
@@ -524,8 +1160,7 @@ components:
           $ref: '#/components/schemas/Uuid'
         receivedAt:
           $ref: '#/components/schemas/Timestamp'
-      description: Подтверждение записи транзакции. receivedAt назначает сервер; повтор возвращает исходное
-        время.
+      description: Подтверждение записи транзакции. receivedAt назначает сервер; повтор возвращает исходное время.
     StoredMeasurement:
       type: object
       additionalProperties: false
@@ -575,10 +1210,10 @@ components:
           anyOf:
           - $ref: '#/components/schemas/StoredMeasurement'
           - type: 'null'
-      description: До первого измерения lastReceivedAt/latest=null и freshness=no_data. Затем latest —
-        последний впервые принятый снимок (порядок сервера); lastReceivedAt=latest.receivedAt. PUT сведений
-        и дубликат POST свежесть не обновляют. Последний снимок — максимальный по (receivedAt, measurementId);
-        UUID разрешает совпадения времени приёма.
+      description: До первого измерения lastReceivedAt/latest=null и freshness=no_data. Затем latest — последний
+        впервые принятый снимок (порядок сервера); lastReceivedAt=latest.receivedAt. PUT сведений и дубликат POST
+        свежесть не обновляют. Последний снимок — максимальный по (receivedAt, measurementId); UUID разрешает совпадения
+        времени приёма.
     NodeList:
       type: object
       additionalProperties: false
@@ -596,8 +1231,8 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/NodeState'
-      description: fresh при evaluatedAt-lastReceivedAt <= staleAfterSeconds, иначе stale; по умолчанию
-        30 s. no_data/stale не доказывают выключение узла.
+      description: fresh при evaluatedAt-lastReceivedAt <= staleAfterSeconds, иначе stale; по умолчанию 30 s. no_data/stale
+        не доказывают выключение узла.
     NodeDetail:
       type: object
       additionalProperties: false
@@ -634,9 +1269,8 @@ components:
           - 'null'
           minLength: 1
           maxLength: 2048
-      description: 'Сортировка receivedAt ASC, затем measurementId ASC. Фильтры по серверному receivedAt:
-        from включительно, to исключительно. Пустая история существующего узла: 200 с items=[]. nextCursor=null
-        на последней странице.'
+      description: 'Сортировка receivedAt ASC, затем measurementId ASC. Фильтры по серверному receivedAt: from включительно,
+        to исключительно. Пустая история существующего узла: 200 с items=[]. nextCursor=null на последней странице.'
     Error:
       type: object
       additionalProperties: false
@@ -657,8 +1291,8 @@ components:
           type: string
           minLength: 1
           maxLength: 512
-      description: Минимальный JSON ошибки операций /api/v1 без stack trace. Неизвестные маршруты вне
-        описанных операций используют стандартный ответ Spring.
+      description: Минимальный JSON ошибки операций /api/v1 без stack trace. Неизвестные маршруты вне описанных
+        операций используют стандартный ответ Spring.
     Health:
       type: object
       additionalProperties: false
@@ -676,8 +1310,8 @@ components:
         stage:
           type: string
           const: foundation
-      description: Диагностика процесса HTTP. Не проверяет свежесть телеметрии и не является проверкой
-        готовности БД.
+      description: Диагностика процесса HTTP. Не проверяет свежесть телеметрии и не является проверкой готовности
+        БД.
     AnalysisMetric:
       type: object
       additionalProperties: false
@@ -718,9 +1352,9 @@ components:
           anyOf:
           - $ref: '#/components/schemas/Timestamp'
           - type: 'null'
-      description: Равные веса наблюдений, не среднее по времени. known+unknown=totalMeasurements. unavailable
-        при known=0; partial при 0<known<total; single при known=total=1; иначе observed. Нет интерполяции.
-        first/last — только известные значения, null при known=0.
+      description: Равные веса наблюдений, не среднее по времени. known+unknown=totalMeasurements. unavailable при
+        known=0; partial при 0<known<total; single при known=total=1; иначе observed. Нет интерполяции. first/last
+        — только известные значения, null при known=0.
     Analysis:
       type: object
       additionalProperties: false
@@ -776,11 +1410,534 @@ components:
           $ref: '#/components/schemas/AnalysisMetric'
         ramAvailable:
           $ref: '#/components/schemas/AnalysisMetric'
-      description: Полная сохранённая выборка одного SERIALIZABLE snapshot, без пагинации/лимита графиков.
-        from включительно, to исключительно, ось receivedAt. first/last — все снимки; null при пустой
-        выборке. gapCount — соседние receivedAt с разностью строго > gapThresholdSeconds; maxGapSeconds=0
-        при <2 точек. Пропуски на границах окна не покрываются наблюдениями. CPU mean <=100; RAM mean
-        <=9007199254740991. Средние могут быть дробными, округлены DECIMAL128 (34 значащих цифры).
+      description: Полная сохранённая выборка одного SERIALIZABLE snapshot, без пагинации/лимита графиков. from
+        включительно, to исключительно, ось receivedAt. first/last — все снимки; null при пустой выборке. gapCount
+        — соседние receivedAt с разностью строго > gapThresholdSeconds; maxGapSeconds=0 при <2 точек. Пропуски на
+        границах окна не покрываются наблюдениями. CPU mean <=100; RAM mean <=9007199254740991. Средние могут быть
+        дробными, округлены DECIMAL128 (34 значащих цифры).
+    TaskModule:
+      type: object
+      additionalProperties: false
+      required:
+      - moduleId
+      - moduleVersion
+      - minSteps
+      - maxSteps
+      - maxParts
+      - maxWorkers
+      properties:
+        moduleId: &id002
+          type: string
+          const: pi-midpoint
+        moduleVersion: &id003
+          type: string
+          const: '1'
+        minSteps:
+          const: 1
+          type: integer
+        maxSteps:
+          const: 1000000000
+          type: integer
+        maxParts:
+          const: 128
+          type: integer
+        maxWorkers:
+          const: 2
+          type: integer
+    TaskModuleList:
+      type: object
+      additionalProperties: false
+      required:
+      - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/TaskModule'
+          minItems: 1
+          maxItems: 1
+    TaskCreateJob:
+      type: object
+      additionalProperties: false
+      required:
+      - moduleId
+      - moduleVersion
+      - steps
+      - parts
+      - maxWorkers
+      - nodeIds
+      properties:
+        moduleId: *id002
+        moduleVersion: *id003
+        steps: &id005
+          type: integer
+          minimum: 1
+          maximum: 1000000000
+        parts: &id006
+          type: integer
+          minimum: 1
+          maximum: 128
+        maxWorkers:
+          type: integer
+          minimum: 1
+          maximum: 2
+        nodeIds:
+          type: array
+          items: *id001
+          minItems: 1
+          maxItems: 128
+          uniqueItems: true
+      description: parts ≤ min(steps,128); maxWorkers ≤ min(2,число nodeIds). Все выбранные Node должны существовать.
+        Целые JSON-числа проверяются до приведения к int; строки, boolean, дроби и переполнение отвергаются. Каноническое
+        разбиение сохраняется сервером.
+    TaskRegistration:
+      type: object
+      additionalProperties: false
+      required:
+      - instanceId
+      - workerVersion
+      - moduleId
+      - moduleVersion
+      properties:
+        instanceId: *id001
+        workerVersion:
+          type: string
+          minLength: 1
+          maxLength: 64
+          pattern: \S
+        moduleId: *id002
+        moduleVersion: *id003
+      description: Один новый случайный instanceId на процесс worker; сохранять неизменным при повторе регистрации.
+        nodeId берётся из файла collector. Сессия выдаётся сервером, sessionId отсутствует в запросе регистрации.
+    TaskSession:
+      type: object
+      additionalProperties: false
+      required:
+      - sessionId
+      properties:
+        sessionId: *id001
+    TaskHeartbeat:
+      oneOf:
+      - type: object
+        additionalProperties: false
+        required:
+        - sessionId
+        - state
+        - assignmentId
+        properties:
+          sessionId: *id001
+          state:
+            type: string
+            const: IDLE
+          assignmentId:
+            type: 'null'
+      - type: object
+        additionalProperties: false
+        required:
+        - sessionId
+        - state
+        - assignmentId
+        properties:
+          sessionId: *id001
+          state:
+            type: string
+            const: BUSY
+          assignmentId: *id001
+    TaskFailure:
+      type: object
+      additionalProperties: false
+      required:
+      - code
+      - message
+      properties:
+        code:
+          type: string
+          minLength: 1
+          maxLength: 64
+          pattern: ^[A-Z][A-Z0-9_]*$
+        message:
+          type: string
+          minLength: 1
+          maxLength: 1024
+          pattern: \S
+      description: 'Сейчас сервер сохраняет COMPUTATION_FAILED. Код серверной причины расширяем: обработка deadline/потери
+        worker/перезапуска будет добавлена позднее. Клиент должен показывать неизвестный ему code/message как ошибку,
+        а не терять запись Job. Worker пока отправляет только TaskComputationFailure.'
+    TaskResult:
+      oneOf:
+      - type: object
+        additionalProperties: false
+        required:
+        - nodeId
+        - sessionId
+        - status
+        - sum
+        - elapsedMs
+        properties:
+          nodeId: *id001
+          sessionId: *id001
+          status:
+            type: string
+            const: SUCCEEDED
+          sum:
+            type: number
+            format: double
+            minimum: 2
+            maximum: 4000000000
+          elapsedMs: &id004
+            type: integer
+            minimum: 0
+            maximum: 604800000
+      - type: object
+        additionalProperties: false
+        required:
+        - nodeId
+        - sessionId
+        - status
+        - elapsedMs
+        - error
+        properties:
+          nodeId: *id001
+          sessionId: *id001
+          status:
+            type: string
+            const: FAILED
+          elapsedMs: *id004
+          error:
+            $ref: '#/components/schemas/TaskComputationFailure'
+      description: 'SUCCEEDED: sum — конечная ненормированная double-сумма, 2*длина ≤ sum ≤ 4*длина сохранённого
+        диапазона. Диапазон клиента не принимается. FAILED: только COMPUTATION_FAILED. elapsedMs — неотрицательная
+        длительность расчёта по монотонным часам worker, максимум 7 суток. Для точного повтора должны совпасть все
+        поля после разбора чисел как double/целых; другой sum/elapsedMs/status/error даёт RESULT_CONFLICT. Сервер
+        проверяет границы суммы, но не пересчитывает ответ worker.'
+    TaskAssignment:
+      type: object
+      additionalProperties: false
+      required:
+      - assignmentId
+      - jobId
+      - subtaskId
+      - nodeId
+      - sessionId
+      - moduleId
+      - moduleVersion
+      - steps
+      - parts
+      - partIndex
+      - startInclusive
+      - endExclusive
+      - status
+      - assignedAt
+      - receivedAt
+      - sum
+      - elapsedMs
+      - error
+      properties:
+        assignmentId: *id001
+        jobId: *id001
+        subtaskId: *id001
+        nodeId: *id001
+        sessionId: *id001
+        moduleId: *id002
+        moduleVersion: *id003
+        steps: *id005
+        parts: *id006
+        partIndex:
+          type: integer
+          minimum: 0
+          maximum: 127
+        startInclusive:
+          type: integer
+          minimum: 0
+          maximum: 999999999
+        endExclusive:
+          type: integer
+          minimum: 1
+          maximum: 1000000000
+        status:
+          type: string
+          enum:
+          - ACTIVE
+          - SUCCEEDED
+          - FAILED
+          - ABORTED
+        assignedAt: &id007
+          $ref: '#/components/schemas/Timestamp'
+        receivedAt: &id008
+          anyOf:
+          - *id007
+          - type: 'null'
+        sum:
+          anyOf:
+          - type: number
+            format: double
+            minimum: 2
+            maximum: 4000000000
+          - type: 'null'
+        elapsedMs:
+          anyOf:
+          - *id004
+          - type: 'null'
+        error:
+          anyOf:
+          - $ref: '#/components/schemas/TaskFailure'
+          - type: 'null'
+      description: Неизменяемые идентификаторы и диапазон принадлежат сохранённым Job/Subtask. startInclusive включительно,
+        endExclusive исключительно, partIndex с нуля. claim возвращает status=ACTIVE; receivedAt/sum/elapsedMs/error
+        при выдаче null. ABORTED — назначение прервано терминальной ошибкой другой части; его результат не принимается.
+    TaskSubtask:
+      type: object
+      additionalProperties: false
+      required:
+      - subtaskId
+      - partIndex
+      - startInclusive
+      - endExclusive
+      - status
+      - assignment
+      properties:
+        subtaskId: *id001
+        partIndex:
+          type: integer
+          minimum: 0
+          maximum: 127
+        startInclusive:
+          type: integer
+          minimum: 0
+          maximum: 999999999
+        endExclusive:
+          type: integer
+          minimum: 1
+          maximum: 1000000000
+        status:
+          type: string
+          enum:
+          - PENDING
+          - RUNNING
+          - SUCCEEDED
+          - FAILED
+          - ABORTED
+        assignment:
+          anyOf:
+          - $ref: '#/components/schemas/TaskAssignment'
+          - type: 'null'
+    TaskJob:
+      type: object
+      additionalProperties: false
+      required:
+      - jobId
+      - moduleId
+      - moduleVersion
+      - steps
+      - parts
+      - maxWorkers
+      - nodeIds
+      - status
+      - completedParts
+      - createdAt
+      - startedAt
+      - finishedAt
+      - result
+      - error
+      - subtasks
+      properties:
+        jobId: *id001
+        moduleId: *id002
+        moduleVersion: *id003
+        steps: *id005
+        parts: *id006
+        maxWorkers:
+          type: integer
+          minimum: 1
+          maximum: 2
+        nodeIds:
+          type: array
+          items: *id001
+          minItems: 1
+          maxItems: 128
+          uniqueItems: true
+        status:
+          type: string
+          enum:
+          - QUEUED
+          - RUNNING
+          - SUCCEEDED
+          - FAILED
+        completedParts:
+          type: integer
+          minimum: 0
+          maximum: 128
+        createdAt: *id007
+        startedAt: *id008
+        finishedAt: *id008
+        result:
+          anyOf:
+          - type: number
+            format: double
+            minimum: 2
+            maximum: 4
+          - type: 'null'
+        error:
+          anyOf:
+          - $ref: '#/components/schemas/TaskFailure'
+          - type: 'null'
+        subtasks:
+          type: array
+          items:
+            $ref: '#/components/schemas/TaskSubtask'
+          minItems: 1
+          maxItems: 128
+      description: completedParts считает только принятые успешные части, не попытки HTTP. SUCCEEDED после всех
+        parts; result=aggregate (сумма по partIndex, делённая на steps). FAILED терминален, result=null; ранее принятые
+        части и ошибка сохраняются. nodeIds отсортированы. Ожидание без worker не является ошибкой в C:4.
+    TaskJobList:
+      type: object
+      additionalProperties: false
+      required:
+      - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/TaskJob'
+          minItems: 0
+          maxItems: 100
+    TaskWorker:
+      type: object
+      additionalProperties: false
+      required:
+      - nodeId
+      - instanceId
+      - sessionId
+      - workerVersion
+      - moduleId
+      - moduleVersion
+      - registeredAt
+      - lastHeartbeatAt
+      - state
+      - assignmentId
+      - reason
+      - heartbeatIntervalSeconds
+      - sessionTimeoutSeconds
+      properties:
+        nodeId: *id001
+        instanceId: *id001
+        sessionId: *id001
+        workerVersion:
+          type: string
+          minLength: 1
+          maxLength: 64
+          pattern: \S
+        moduleId: *id002
+        moduleVersion: *id003
+        registeredAt: *id007
+        lastHeartbeatAt: *id007
+        state:
+          type: string
+          enum:
+          - IDLE
+          - BUSY
+          - STALE
+          - STALE_SESSION
+        assignmentId:
+          anyOf:
+          - *id001
+          - type: 'null'
+        reason:
+          anyOf:
+          - type: string
+            enum:
+            - BUSY
+            - ASSIGNMENT_ABORTED
+            - SESSION_EXPIRED
+            - SERVER_RESTARTED
+          - type: 'null'
+        heartbeatIntervalSeconds:
+          type: integer
+          const: 5
+        sessionTimeoutSeconds:
+          type: integer
+          const: 20
+      description: Состояние оценивается по серверному времени при чтении. lastHeartbeatAt устанавливается при новой
+        регистрации и heartbeat; повтор регистрации/claim/result его не продлевает. Сессия жива при возрасте ≤20
+        с. IDLE означает свободный слот протокола; это ещё не проверка свежих метрик/RAM (следующий этап). sessionId
+        различает экземпляры и не является аутентификацией.
+    TaskWorkerList:
+      type: object
+      additionalProperties: false
+      required:
+      - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/TaskWorker'
+          minItems: 0
+          maxItems: 100
+    TaskReceipt:
+      type: object
+      additionalProperties: false
+      required:
+      - assignmentId
+      - status
+      - receivedAt
+      properties:
+        assignmentId: *id001
+        status:
+          type: string
+          enum:
+          - SUCCEEDED
+          - FAILED
+        receivedAt: *id007
+      description: Сохранённое первое принятие результата; точный повтор возвращает тот же ответ, даже если итоговый
+        статус Job позже изменился. Текущую Job читать отдельно.
+    TaskError:
+      type: object
+      additionalProperties: false
+      required:
+      - code
+      - message
+      properties:
+        code:
+          type: string
+          enum:
+          - BAD_REQUEST
+          - UNSUPPORTED_MODULE
+          - NODE_NOT_FOUND
+          - JOB_NOT_FOUND
+          - WORKER_NOT_FOUND
+          - ASSIGNMENT_NOT_FOUND
+          - SESSION_STALE
+          - SESSION_EXPIRED
+          - WORKER_ALREADY_RUNNING
+          - REGISTRATION_CONFLICT
+          - WORKER_BUSY
+          - ASSIGNMENT_MISMATCH
+          - ASSIGNMENT_INACTIVE
+          - JOB_TERMINAL
+          - RESULT_CONFLICT
+          - PAYLOAD_TOO_LARGE
+          - UNSUPPORTED_MEDIA_TYPE
+          - INTERNAL_ERROR
+        message:
+          type: string
+          minLength: 1
+          maxLength: 512
+    TaskComputationFailure:
+      type: object
+      additionalProperties: false
+      required:
+      - code
+      - message
+      properties:
+        code:
+          type: string
+          const: COMPUTATION_FAILED
+        message:
+          type: string
+          minLength: 1
+          maxLength: 1024
+          pattern: \S
   examples:
     node-info:
       summary: node-info
@@ -824,6 +1981,40 @@ components:
     history-csv:
       summary: measurement, filesystem и завершающий summary
       externalValue: ./examples/history.csv
+    task-create:
+      externalValue: ./examples/task-create.json
+    task-register:
+      externalValue: ./examples/task-register.json
+    task-session:
+      externalValue: ./examples/task-session.json
+    task-heartbeat-idle:
+      externalValue: ./examples/task-heartbeat-idle.json
+    task-heartbeat-busy:
+      externalValue: ./examples/task-heartbeat-busy.json
+    task-result-success:
+      externalValue: ./examples/task-result-success.json
+    task-result-failure:
+      externalValue: ./examples/task-result-failure.json
+    task-assignment:
+      externalValue: ./examples/task-assignment.json
+    task-worker:
+      externalValue: ./examples/task-worker.json
+    task-receipt:
+      externalValue: ./examples/task-receipt.json
+    task-job-queued:
+      externalValue: ./examples/task-job-queued.json
+    task-job-succeeded:
+      externalValue: ./examples/task-job-succeeded.json
+    task-job-failed:
+      externalValue: ./examples/task-job-failed.json
+    task-modules:
+      externalValue: ./examples/task-modules.json
+    task-job-list:
+      externalValue: ./examples/task-job-list.json
+    task-worker-list:
+      externalValue: ./examples/task-worker-list.json
+    task-error:
+      externalValue: ./examples/task-error.json
   responses:
     BadRequest:
       description: '400: Некорректный JSON, поле, диапазон, UUID или параметры. code=BAD_REQUEST.'

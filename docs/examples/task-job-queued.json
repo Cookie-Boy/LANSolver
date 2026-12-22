@@ -1,0 +1,44 @@
+{
+  "jobId": "a89a27ea-c74d-4f21-8e83-35bc30e9e2ee",
+  "moduleId": "pi-midpoint",
+  "moduleVersion": "1",
+  "steps": 1001,
+  "parts": 3,
+  "maxWorkers": 1,
+  "nodeIds": [
+    "86cb13b8-1856-4ed6-9686-4323e0703dec"
+  ],
+  "status": "QUEUED",
+  "completedParts": 0,
+  "createdAt": "2026-12-22T09:00:00.000Z",
+  "startedAt": null,
+  "finishedAt": null,
+  "result": null,
+  "error": null,
+  "subtasks": [
+    {
+      "subtaskId": "bbe1873b-eccf-44cc-a9b7-24442189f83c",
+      "partIndex": 0,
+      "startInclusive": 0,
+      "endExclusive": 334,
+      "status": "PENDING",
+      "assignment": null
+    },
+    {
+      "subtaskId": "5dc1427b-fa41-4d1c-86e3-0d691b58d7fa",
+      "partIndex": 1,
+      "startInclusive": 334,
+      "endExclusive": 668,
+      "status": "PENDING",
+      "assignment": null
+    },
+    {
+      "subtaskId": "dec8ef6d-c029-405e-9718-deb818be823a",
+      "partIndex": 2,
+      "startInclusive": 668,
+      "endExclusive": 1001,
+      "status": "PENDING",
+      "assignment": null
+    }
+  ]
+}

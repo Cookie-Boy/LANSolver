@@ -10,7 +10,12 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 
 import java.io.IOException;
 
-@RestControllerAdvice(assignableTypes = {TelemetryController.class, AnalysisController.class})
+@RestControllerAdvice(
+        assignableTypes = {
+            TelemetryController.class,
+            AnalysisController.class,
+            ru.lanmeter.server.tasks.TaskController.class
+        })
 public class ApiErrors {
     private static final Logger LOG = LoggerFactory.getLogger(ApiErrors.class);
 
@@ -33,7 +38,7 @@ public class ApiErrors {
 
     @ExceptionHandler(Exception.class)
     ResponseEntity<Error> internal(Exception e) {
-        LOG.error("Telemetry operation failed", e);
+        LOG.error("API operation failed", e);
         return ResponseEntity.internalServerError()
                 .body(new Error("INTERNAL_ERROR", "Внутренняя ошибка сервера"));
     }

@@ -17,6 +17,7 @@ repositories {
 }
 
 dependencies {
+    implementation(project(":numerical-core"))
     implementation(platform("org.springframework.boot:spring-boot-dependencies:4.2.0"))
     implementation("org.springframework.boot:spring-boot-starter-webmvc")
     implementation("org.springframework.boot:spring-boot-starter-jdbc")

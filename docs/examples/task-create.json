@@ -1,0 +1,10 @@
+{
+  "moduleId": "pi-midpoint",
+  "moduleVersion": "1",
+  "steps": 1001,
+  "parts": 3,
+  "maxWorkers": 1,
+  "nodeIds": [
+    "86cb13b8-1856-4ed6-9686-4323e0703dec"
+  ]
+}

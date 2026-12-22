@@ -1,0 +1,12 @@
+{
+  "items": [
+    {
+      "moduleId": "pi-midpoint",
+      "moduleVersion": "1",
+      "minSteps": 1,
+      "maxSteps": 1000000000,
+      "maxParts": 128,
+      "maxWorkers": 2
+    }
+  ]
+}

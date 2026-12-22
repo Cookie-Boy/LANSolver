@@ -1,0 +1,20 @@
+{
+  "assignmentId": "025cc5fe-35d0-40de-839f-9a5667ec8c45",
+  "jobId": "a89a27ea-c74d-4f21-8e83-35bc30e9e2ee",
+  "subtaskId": "bbe1873b-eccf-44cc-a9b7-24442189f83c",
+  "nodeId": "86cb13b8-1856-4ed6-9686-4323e0703dec",
+  "sessionId": "c248c325-f1b0-4ed4-8fe9-7257d156ef41",
+  "moduleId": "pi-midpoint",
+  "moduleVersion": "1",
+  "steps": 1001,
+  "parts": 3,
+  "partIndex": 0,
+  "startInclusive": 0,
+  "endExclusive": 334,
+  "status": "ACTIVE",
+  "assignedAt": "2026-12-22T09:00:00.000Z",
+  "receivedAt": null,
+  "sum": null,
+  "elapsedMs": null,
+  "error": null
+}

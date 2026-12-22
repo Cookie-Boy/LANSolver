@@ -1,0 +1,10 @@
+{
+  "nodeId": "86cb13b8-1856-4ed6-9686-4323e0703dec",
+  "sessionId": "c248c325-f1b0-4ed4-8fe9-7257d156ef41",
+  "status": "FAILED",
+  "elapsedMs": 3,
+  "error": {
+    "code": "COMPUTATION_FAILED",
+    "message": "Не удалось выполнить вычисление"
+  }
+}

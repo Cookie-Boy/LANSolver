@@ -1,0 +1,89 @@
+{
+  "jobId": "b8ffc611-faf8-4493-8103-b71561e1db9b",
+  "moduleId": "pi-midpoint",
+  "moduleVersion": "1",
+  "steps": 10,
+  "parts": 3,
+  "maxWorkers": 2,
+  "nodeIds": [
+    "7ec98803-5317-462d-a41c-276725278bab",
+    "bbad1944-025d-4712-8f66-ed303d782a2a"
+  ],
+  "status": "FAILED",
+  "completedParts": 0,
+  "createdAt": "2026-12-22T09:00:00.000Z",
+  "startedAt": "2026-12-22T09:00:00.000Z",
+  "finishedAt": "2026-12-22T09:00:00.000Z",
+  "result": null,
+  "error": {
+    "code": "COMPUTATION_FAILED",
+    "message": "test failure"
+  },
+  "subtasks": [
+    {
+      "subtaskId": "68670544-4622-41aa-bf86-266457fa7123",
+      "partIndex": 0,
+      "startInclusive": 0,
+      "endExclusive": 4,
+      "status": "FAILED",
+      "assignment": {
+        "assignmentId": "0c56ace5-583f-4783-951d-464833c4582d",
+        "jobId": "b8ffc611-faf8-4493-8103-b71561e1db9b",
+        "subtaskId": "68670544-4622-41aa-bf86-266457fa7123",
+        "nodeId": "7ec98803-5317-462d-a41c-276725278bab",
+        "sessionId": "7480a787-8029-4994-9e9a-3a58e2e5e936",
+        "moduleId": "pi-midpoint",
+        "moduleVersion": "1",
+        "steps": 10,
+        "parts": 3,
+        "partIndex": 0,
+        "startInclusive": 0,
+        "endExclusive": 4,
+        "status": "FAILED",
+        "assignedAt": "2026-12-22T09:00:00.000Z",
+        "receivedAt": "2026-12-22T09:00:00.000Z",
+        "sum": null,
+        "elapsedMs": 3,
+        "error": {
+          "code": "COMPUTATION_FAILED",
+          "message": "test failure"
+        }
+      }
+    },
+    {
+      "subtaskId": "6bfff4b2-f9df-4ff5-8e14-96f9d8aea713",
+      "partIndex": 1,
+      "startInclusive": 4,
+      "endExclusive": 7,
+      "status": "ABORTED",
+      "assignment": {
+        "assignmentId": "910cb90d-ca6e-42ca-b283-f8b36ffd699a",
+        "jobId": "b8ffc611-faf8-4493-8103-b71561e1db9b",
+        "subtaskId": "6bfff4b2-f9df-4ff5-8e14-96f9d8aea713",
+        "nodeId": "bbad1944-025d-4712-8f66-ed303d782a2a",
+        "sessionId": "e842e289-62b0-4230-aaa5-42e9396c3a67",
+        "moduleId": "pi-midpoint",
+        "moduleVersion": "1",
+        "steps": 10,
+        "parts": 3,
+        "partIndex": 1,
+        "startInclusive": 4,
+        "endExclusive": 7,
+        "status": "ABORTED",
+        "assignedAt": "2026-12-22T09:00:00.000Z",
+        "receivedAt": null,
+        "sum": null,
+        "elapsedMs": null,
+        "error": null
+      }
+    },
+    {
+      "subtaskId": "d9ed3c24-3e0f-4fa1-aab5-a436d4f8e471",
+      "partIndex": 2,
+      "startInclusive": 7,
+      "endExclusive": 10,
+      "status": "ABORTED",
+      "assignment": null
+    }
+  ]
+}

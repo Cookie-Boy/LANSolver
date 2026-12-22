@@ -1,0 +1,4 @@
+{
+  "code": "SESSION_STALE",
+  "message": "Требуется актуальная сессия worker"
+}

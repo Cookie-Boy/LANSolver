@@ -18,7 +18,7 @@ import java.util.UUID;
 
 class SchemaTest {
     @Test
-    void resumesInterruptedV1AndRefusesFutureSchemaWithoutDataLoss() {
+    void resumesInterruptedMigrationsAndRefusesFutureSchemaWithoutDataLoss() {
         var source =
                 new DriverManagerDataSource(
                         "jdbc:h2:mem:schema_" + UUID.randomUUID() + ";DB_CLOSE_DELAY=-1", "sa", "");
@@ -44,8 +44,8 @@ class SchemaTest {
         new Schema(source, jdbc);
         assertEquals(first, store.get(id));
         assertEquals(
-                1, jdbc.queryForObject("SELECT MAX(version) FROM schema_version", Integer.class));
-        jdbc.update("INSERT INTO schema_version VALUES(2)");
+                2, jdbc.queryForObject("SELECT MAX(version) FROM schema_version", Integer.class));
+        jdbc.update("INSERT INTO schema_version VALUES(3)");
         assertThrows(IllegalStateException.class, () -> new Schema(source, jdbc));
         assertEquals(first, store.get(id));
         jdbc.execute("SHUTDOWN");

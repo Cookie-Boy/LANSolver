@@ -11,5 +11,22 @@
   "node-no-data.json": "NodeDetail",
   "node-stale.json": "NodeDetail",
   "analysis.json": "Analysis",
-  "analysis-empty.json": "Analysis"
+  "analysis-empty.json": "Analysis",
+  "task-create.json": "TaskCreateJob",
+  "task-register.json": "TaskRegistration",
+  "task-session.json": "TaskSession",
+  "task-heartbeat-idle.json": "TaskHeartbeat",
+  "task-heartbeat-busy.json": "TaskHeartbeat",
+  "task-result-success.json": "TaskResult",
+  "task-result-failure.json": "TaskResult",
+  "task-assignment.json": "TaskAssignment",
+  "task-worker.json": "TaskWorker",
+  "task-receipt.json": "TaskReceipt",
+  "task-job-queued.json": "TaskJob",
+  "task-job-succeeded.json": "TaskJob",
+  "task-job-failed.json": "TaskJob",
+  "task-modules.json": "TaskModuleList",
+  "task-job-list.json": "TaskJobList",
+  "task-worker-list.json": "TaskWorkerList",
+  "task-error.json": "TaskError"
 }

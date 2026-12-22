@@ -7,7 +7,7 @@ import org.springframework.stereotype.Component;
 
 import javax.sql.DataSource;
 
-/** H2 фиксирует DDL автоматически; идемпотентная V1 допускает повтор после прерывания. */
+/** H2 фиксирует DDL автоматически; идемпотентные миграции допускают повтор после прерывания. */
 @Component
 public final class Schema {
     public Schema(DataSource source, JdbcTemplate jdbc) {
@@ -15,11 +15,12 @@ public final class Schema {
         Integer version =
                 jdbc.queryForObject(
                         "SELECT COALESCE(MAX(version),0) FROM schema_version", Integer.class);
-        if (version == null || version < 0 || version > 1)
-            throw new IllegalStateException("Unsupported LANmeter database version: " + version);
-        if (version == 0) {
-            new ResourceDatabasePopulator(new ClassPathResource("db/V1.sql")).execute(source);
-            jdbc.update("INSERT INTO schema_version(version) VALUES(1)");
+        if (version == null || version < 0 || version > 2)
+            throw new IllegalStateException("Unsupported LANSolver database version: " + version);
+        for (int next = version + 1; next <= 2; next++) {
+            new ResourceDatabasePopulator(new ClassPathResource("db/V" + next + ".sql"))
+                    .execute(source);
+            jdbc.update("INSERT INTO schema_version(version) VALUES(?)", next);
         }
     }
 }

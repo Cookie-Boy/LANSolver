@@ -1,0 +1,101 @@
+{
+  "jobId": "a89a27ea-c74d-4f21-8e83-35bc30e9e2ee",
+  "moduleId": "pi-midpoint",
+  "moduleVersion": "1",
+  "steps": 1001,
+  "parts": 3,
+  "maxWorkers": 1,
+  "nodeIds": [
+    "86cb13b8-1856-4ed6-9686-4323e0703dec"
+  ],
+  "status": "SUCCEEDED",
+  "completedParts": 3,
+  "createdAt": "2026-12-22T09:00:00.000Z",
+  "startedAt": "2026-12-22T09:00:00.000Z",
+  "finishedAt": "2026-12-22T09:00:00.000Z",
+  "result": 3.1415927367567096,
+  "error": null,
+  "subtasks": [
+    {
+      "subtaskId": "bbe1873b-eccf-44cc-a9b7-24442189f83c",
+      "partIndex": 0,
+      "startInclusive": 0,
+      "endExclusive": 334,
+      "status": "SUCCEEDED",
+      "assignment": {
+        "assignmentId": "025cc5fe-35d0-40de-839f-9a5667ec8c45",
+        "jobId": "a89a27ea-c74d-4f21-8e83-35bc30e9e2ee",
+        "subtaskId": "bbe1873b-eccf-44cc-a9b7-24442189f83c",
+        "nodeId": "86cb13b8-1856-4ed6-9686-4323e0703dec",
+        "sessionId": "c248c325-f1b0-4ed4-8fe9-7257d156ef41",
+        "moduleId": "pi-midpoint",
+        "moduleVersion": "1",
+        "steps": 1001,
+        "parts": 3,
+        "partIndex": 0,
+        "startInclusive": 0,
+        "endExclusive": 334,
+        "status": "SUCCEEDED",
+        "assignedAt": "2026-12-22T09:00:00.000Z",
+        "receivedAt": "2026-12-22T09:00:00.000Z",
+        "sum": 1289.4891898640547,
+        "elapsedMs": 5,
+        "error": null
+      }
+    },
+    {
+      "subtaskId": "5dc1427b-fa41-4d1c-86e3-0d691b58d7fa",
+      "partIndex": 1,
+      "startInclusive": 334,
+      "endExclusive": 668,
+      "status": "SUCCEEDED",
+      "assignment": {
+        "assignmentId": "00882643-6b14-425f-8b95-fb3bec1b0b9b",
+        "jobId": "a89a27ea-c74d-4f21-8e83-35bc30e9e2ee",
+        "subtaskId": "5dc1427b-fa41-4d1c-86e3-0d691b58d7fa",
+        "nodeId": "86cb13b8-1856-4ed6-9686-4323e0703dec",
+        "sessionId": "c248c325-f1b0-4ed4-8fe9-7257d156ef41",
+        "moduleId": "pi-midpoint",
+        "moduleVersion": "1",
+        "steps": 1001,
+        "parts": 3,
+        "partIndex": 1,
+        "startInclusive": 334,
+        "endExclusive": 668,
+        "status": "SUCCEEDED",
+        "assignedAt": "2026-12-22T09:00:00.000Z",
+        "receivedAt": "2026-12-22T09:00:00.000Z",
+        "sum": 1066.718927528256,
+        "elapsedMs": 5,
+        "error": null
+      }
+    },
+    {
+      "subtaskId": "dec8ef6d-c029-405e-9718-deb818be823a",
+      "partIndex": 2,
+      "startInclusive": 668,
+      "endExclusive": 1001,
+      "status": "SUCCEEDED",
+      "assignment": {
+        "assignmentId": "6d9a3ab7-a6b6-4279-a412-5afcf50f1cb8",
+        "jobId": "a89a27ea-c74d-4f21-8e83-35bc30e9e2ee",
+        "subtaskId": "dec8ef6d-c029-405e-9718-deb818be823a",
+        "nodeId": "86cb13b8-1856-4ed6-9686-4323e0703dec",
+        "sessionId": "c248c325-f1b0-4ed4-8fe9-7257d156ef41",
+        "moduleId": "pi-midpoint",
+        "moduleVersion": "1",
+        "steps": 1001,
+        "parts": 3,
+        "partIndex": 2,
+        "startInclusive": 668,
+        "endExclusive": 1001,
+        "status": "SUCCEEDED",
+        "assignedAt": "2026-12-22T09:00:00.000Z",
+        "receivedAt": "2026-12-22T09:00:00.000Z",
+        "sum": 788.5262121011558,
+        "elapsedMs": 5,
+        "error": null
+      }
+    }
+  ]
+}

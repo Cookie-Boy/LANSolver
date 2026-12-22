@@ -1,0 +1,19 @@
+{
+  "items": [
+    {
+      "nodeId": "86cb13b8-1856-4ed6-9686-4323e0703dec",
+      "instanceId": "f2a4bbae-6954-4f8e-85b2-7c575998d315",
+      "sessionId": "c248c325-f1b0-4ed4-8fe9-7257d156ef41",
+      "workerVersion": "test-1",
+      "moduleId": "pi-midpoint",
+      "moduleVersion": "1",
+      "registeredAt": "2026-12-22T09:00:00.000Z",
+      "lastHeartbeatAt": "2026-12-22T09:00:00.000Z",
+      "state": "IDLE",
+      "assignmentId": null,
+      "reason": null,
+      "heartbeatIntervalSeconds": 5,
+      "sessionTimeoutSeconds": 20
+    }
+  ]
+}
