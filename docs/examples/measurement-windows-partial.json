@@ -1,0 +1,23 @@
+{
+  "measurementId": "b5b79ce3-2b18-4f4c-a516-a7612e120d41",
+  "measuredAt": "2026-12-18T03:00:10.000Z",
+  "cpu": {
+    "usagePercent": null,
+    "sampleDurationMs": 10000
+  },
+  "memory": {
+    "totalBytes": 17179869184,
+    "availableBytes": 10737418240,
+    "freeBytes": null
+  },
+  "filesystems": [
+    {
+      "mountPoint": "C:\\",
+      "device": "C:",
+      "fsType": "NTFS",
+      "totalBytes": 512000000000,
+      "freeBytes": 256000000000,
+      "availableBytes": 256000000000
+    }
+  ]
+}

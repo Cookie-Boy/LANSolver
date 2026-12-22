@@ -1,0 +1,29 @@
+{
+  "nodeId": "d6e9087e-03ec-4b6d-a3d8-d3e1d09f7a16",
+  "from": "2026-12-18T03:00:00Z",
+  "to": "2026-12-18T03:01:01Z",
+  "generatedAt": "2026-12-18T03:01:02Z",
+  "complete": true,
+  "totalMeasurements": 3,
+  "firstReceivedAt": "2026-12-18T03:00:00Z",
+  "lastReceivedAt": "2026-12-18T03:01:00Z",
+  "gapCount": 1,
+  "maxGapSeconds": 55,
+  "gapThresholdSeconds": 30,
+  "cpu": {
+    "mean": 50,
+    "knownCount": 2,
+    "unknownCount": 1,
+    "status": "partial",
+    "firstReceivedAt": "2026-12-18T03:00:00Z",
+    "lastReceivedAt": "2026-12-18T03:00:05Z"
+  },
+  "ramAvailable": {
+    "mean": 200,
+    "knownCount": 2,
+    "unknownCount": 1,
+    "status": "partial",
+    "firstReceivedAt": "2026-12-18T03:00:00Z",
+    "lastReceivedAt": "2026-12-18T03:01:00Z"
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "hostname": "linux-laptop",
+  "os": "linux",
+  "osVersion": "Ubuntu 26.04",
+  "architecture": "amd64",
+  "logicalCpuCount": 8,
+  "collectorVersion": "0.2.0"
+}

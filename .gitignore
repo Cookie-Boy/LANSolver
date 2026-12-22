@@ -1,0 +1,52 @@
+# Контекст агентов (не является документацией продукта)
+/AGENTS.md
+/CLAUDE.md
+/.agents/
+/.codex/
+/.aws/
+/.lansolver-work/
+/.lanmeter-work/
+/docs/development-plan.md
+/docs/chat-plan.md
+/docs/prototype-plan.md
+/docs/kurs-audit.md
+/docs/source-notes.md
+/docs/evidence/
+
+# Зависимости, кэши и результаты сборки
+**/node_modules/
+**/.gradle/
+**/build/
+**/dist/
+**/.test-build/
+/web/.yarn/
+/collector/bin/
+*.tsbuildinfo
+__pycache__/
+*.py[cod]
+.venv/
+
+# Локальные данные, окружение и секреты
+**/data/
+*.mv.db
+*.trace.db
+*.lock.db
+node-id
+.env
+.env.*
+!.env.example
+application-local.yaml
+application-local.yml
+*.log
+*.tmp
+*.temp
+*.pid
+*.hprof
+tmp/
+
+# Настройки редакторов и ОС
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db

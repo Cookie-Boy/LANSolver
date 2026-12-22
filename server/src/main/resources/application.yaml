@@ -1,0 +1,22 @@
+spring:
+  application:
+    name: lansolver
+  datasource:
+    url: ${LANSOLVER_DB_URL:jdbc:h2:file:./data/lansolver}
+    username: ${LANSOLVER_DB_USER:sa}
+    password: ${LANSOLVER_DB_PASSWORD:}
+  sql:
+    init:
+      mode: never
+server:
+  address: ${LANSOLVER_BIND_ADDRESS:0.0.0.0}
+  port: ${LANSOLVER_PORT:8080}
+  error:
+    include-message: never
+    include-stacktrace: never
+  tomcat:
+    connection-timeout: 10s
+lanmeter:
+  stale-after-seconds: ${LANSOLVER_STALE_AFTER_SECONDS:30}
+  retention-days: ${LANSOLVER_RETENTION_DAYS:7}
+  cleanup-interval-ms: ${LANSOLVER_CLEANUP_INTERVAL_MS:3600000}

@@ -1,0 +1,15 @@
+{
+  "node-info.json": "NodeInfo",
+  "measurement-linux.json": "Measurement",
+  "receipt.json": "Receipt",
+  "node-detail.json": "NodeDetail",
+  "node-list.json": "NodeList",
+  "history.json": "History",
+  "error.json": "Error",
+  "health.json": "Health",
+  "measurement-windows-partial.json": "Measurement",
+  "node-no-data.json": "NodeDetail",
+  "node-stale.json": "NodeDetail",
+  "analysis.json": "Analysis",
+  "analysis-empty.json": "Analysis"
+}

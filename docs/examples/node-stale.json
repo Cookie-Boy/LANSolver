@@ -1,0 +1,45 @@
+{
+  "evaluatedAt": "2026-12-18T03:01:00Z",
+  "staleAfterSeconds": 30,
+  "node": {
+    "nodeId": "d6e9087e-03ec-4b6d-a3d8-d3e1d09f7a16",
+    "info": {
+      "hostname": "linux-laptop",
+      "os": "linux",
+      "osVersion": "Ubuntu 26.04",
+      "architecture": "amd64",
+      "logicalCpuCount": 8,
+      "collectorVersion": "0.2.0"
+    },
+    "registeredAt": "2026-12-18T03:00:00Z",
+    "lastSourceAddress": "192.168.1.10",
+    "lastReceivedAt": "2026-12-18T03:00:10.120Z",
+    "freshness": "stale",
+    "latest": {
+      "receivedAt": "2026-12-18T03:00:10.120Z",
+      "measurement": {
+        "measurementId": "74f9bca5-0b59-43d6-a26b-3ca348a1ee62",
+        "measuredAt": "2026-12-18T03:00:10.000Z",
+        "cpu": {
+          "usagePercent": 24.5,
+          "sampleDurationMs": 10000
+        },
+        "memory": {
+          "totalBytes": 17179869184,
+          "availableBytes": 10737418240,
+          "freeBytes": 2147483648
+        },
+        "filesystems": [
+          {
+            "mountPoint": "/",
+            "device": "/dev/nvme0n1p2",
+            "fsType": "ext4",
+            "totalBytes": 500000000000,
+            "freeBytes": 200000000000,
+            "availableBytes": 175000000000
+          }
+        ]
+      }
+    }
+  }
+}
