@@ -684,8 +684,8 @@ paths:
                 code: NODE_NOT_FOUND
                 message: Сначала требуется регистрация collector Node.
         '409':
-          description: 'Другой живой instanceId: WORKER_ALREADY_RUNNING; изменение полей того же экземпляра: REGISTRATION_CONFLICT;
-            старый слот удерживается: WORKER_BUSY.'
+          description: 'Другой живой instanceId: WORKER_ALREADY_RUNNING; изменение данных того же живого экземпляра:
+            REGISTRATION_CONFLICT. Старые/просроченные слоты очищаются серверным контролем перед новой регистрацией.'
           content:
             application/json:
               schema:

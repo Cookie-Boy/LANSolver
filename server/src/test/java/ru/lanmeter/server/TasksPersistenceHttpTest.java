@@ -251,7 +251,10 @@ class TasksPersistenceHttpTest {
         jdbc.execute("SHUTDOWN");
         try (var app = start(url)) {
             assertEquals(before, send(app, "GET", "/nodes/" + node, null, 200).get("node"));
-            assertEquals(1, send(app, "GET", "/jobs", null, 200).get("items").size());
+            var restored = send(app, "GET", "/jobs", null, 200).get("items");
+            assertEquals(1, restored.size());
+            assertEquals("FAILED", restored.get(0).get("status").asString());
+            assertEquals("SERVER_RESTARTED", restored.get(0).get("error").get("code").asString());
             send(app, "PUT", "/workers/" + node, registration(), 200);
         }
     }
