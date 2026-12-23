@@ -40,7 +40,8 @@
         "receivedAt": "2026-12-22T09:00:00.000Z",
         "sum": 1289.4891898640547,
         "elapsedMs": 5,
-        "error": null
+        "error": null,
+        "deadlineAt": "2026-12-22T09:02:00.000Z"
       }
     },
     {
@@ -67,7 +68,8 @@
         "receivedAt": "2026-12-22T09:00:00.000Z",
         "sum": 1066.718927528256,
         "elapsedMs": 5,
-        "error": null
+        "error": null,
+        "deadlineAt": "2026-12-22T09:02:00.000Z"
       }
     },
     {
@@ -94,8 +96,18 @@
         "receivedAt": "2026-12-22T09:00:00.000Z",
         "sum": 788.5262121011558,
         "elapsedMs": 5,
-        "error": null
+        "error": null,
+        "deadlineAt": "2026-12-22T09:02:00.000Z"
       }
+    }
+  ],
+  "deadlineAt": "2026-12-22T09:10:00.000Z",
+  "waitingReason": null,
+  "eligibility": [
+    {
+      "nodeId": "86cb13b8-1856-4ed6-9686-4323e0703dec",
+      "eligible": false,
+      "reason": "JOB_TERMINAL"
     }
   ]
 }

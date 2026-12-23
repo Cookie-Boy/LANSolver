@@ -10,6 +10,13 @@ export class ApiError extends Error {
   }
 }
 export async function getJson<T>(path: string, signal: AbortSignal): Promise<T> {
+  return requestJson<T>(path, signal);
+}
+export async function requestJson<T>(
+  path: string,
+  signal: AbortSignal,
+  init: RequestInit = {},
+): Promise<T> {
   const request = new AbortController();
   const abort = () => request.abort();
   signal.addEventListener('abort', abort, { once: true });
@@ -17,8 +24,9 @@ export async function getJson<T>(path: string, signal: AbortSignal): Promise<T> 
   const timeout = setTimeout(abort, 8000);
   try {
     const response = await fetch(path, {
+      ...init,
       signal: request.signal,
-      headers: { Accept: 'application/json' },
+      headers: { Accept: 'application/json', ...init.headers },
       cache: 'no-store',
     });
     const body = await response.json().catch(() => null);

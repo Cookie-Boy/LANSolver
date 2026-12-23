@@ -165,6 +165,15 @@ class TasksPersistenceHttpTest {
                             .get("assignmentId")
                             .asString();
         }
+        // Предыдущая файловая схема V2 с настоящими сохранёнными результатами и активным слотом.
+        var previousJdbc = new JdbcTemplate(new DriverManagerDataSource(url, "sa", ""));
+        previousJdbc.execute("DROP INDEX jobs_deadline");
+        previousJdbc.execute("DROP INDEX assignments_deadline");
+        previousJdbc.execute("ALTER TABLE jobs DROP COLUMN deadline_at");
+        previousJdbc.execute("ALTER TABLE assignments DROP COLUMN deadline_at");
+        previousJdbc.update("DELETE FROM schema_version WHERE version=3");
+        previousJdbc.execute("SHUTDOWN");
+        JsonNode interrupted;
         try (var app = start(url)) {
             assertEquals(finished, send(app, "GET", "/jobs/" + finishedId, null, 200));
             assertEquals(failed, send(app, "GET", "/jobs/" + failedId, null, 200));
@@ -195,15 +204,15 @@ class TasksPersistenceHttpTest {
                                     409)
                             .get("code")
                             .asString());
-            assertEquals(
-                    "WORKER_BUSY",
-                    send(app, "PUT", "/workers/" + node, registration(), 409)
-                            .get("code")
-                            .asString());
-            // В C:4 нет восстановления незавершённых задач; старая сессия не принимается молча.
-            assertEquals(
-                    "RUNNING",
-                    send(app, "GET", "/jobs/" + unfinished, null, 200).get("status").asString());
+            var newWorker = send(app, "PUT", "/workers/" + node, registration(), 200);
+            assertNotEquals(session, newWorker.get("sessionId").asString());
+            interrupted = send(app, "GET", "/jobs/" + unfinished, null, 200);
+            assertEquals("FAILED", interrupted.get("status").asString());
+            assertEquals("SERVER_RESTARTED", interrupted.get("error").get("code").asString());
+        }
+        try (var app = start(url)) {
+            assertEquals(interrupted, send(app, "GET", "/jobs/" + unfinished, null, 200));
+            assertEquals(finished, send(app, "GET", "/jobs/" + finishedId, null, 200));
         }
     }
 
@@ -218,12 +227,12 @@ class TasksPersistenceHttpTest {
         jdbc.update("INSERT INTO schema_version VALUES(1)");
         jdbc.update(
                 "INSERT INTO nodes VALUES(?,'v1-node','linux',NULL,'amd64',2,'v1',TIMESTAMP WITH"
-                    + " TIME ZONE '2026-12-22 09:00:00Z','127.0.0.1')",
+                        + " TIME ZONE '2026-12-22 09:00:00Z','127.0.0.1')",
                 node);
         jdbc.update(
                 "INSERT INTO measurements VALUES(?,?,TIMESTAMP WITH TIME ZONE '2026-12-22"
-                    + " 09:00:00Z',TIMESTAMP WITH TIME ZONE '2026-12-22"
-                    + " 09:00:00Z','25',1000,1000,500,200,TRUE)",
+                        + " 09:00:00Z',TIMESTAMP WITH TIME ZONE '2026-12-22"
+                        + " 09:00:00Z','25',1000,1000,500,200,TRUE)",
                 node,
                 UUID.randomUUID().toString());
         jdbc.execute("SHUTDOWN");
@@ -238,7 +247,7 @@ class TasksPersistenceHttpTest {
         }
         // Имитация остановки после DDL V2, до записи её номера. DDL повторяется без удаления
         // данных.
-        jdbc.update("DELETE FROM schema_version WHERE version=2");
+        jdbc.update("DELETE FROM schema_version WHERE version>=2");
         jdbc.execute("SHUTDOWN");
         try (var app = start(url)) {
             assertEquals(before, send(app, "GET", "/nodes/" + node, null, 200).get("node"));

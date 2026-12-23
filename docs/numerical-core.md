@@ -36,7 +36,7 @@ Gradle-корень остаётся в `server/`, библиотека заре
 implementation(project(":numerical-core"))
 ```
 
-Сервер подключён к ядру: сохраняет канонические диапазоны, валидирует результаты назначений и агрегирует все части. HTTP-протокол описан в [контракте worker](worker-contract.md). Будущий `worker/` следует включить в тот же `server/settings.gradle.kts` отдельным подпроектом, затем добавить ту же зависимость. У библиотеки обычный JAR `numerical-core/build/libs/lansolver-numerical-core.jar`; это не исполняемый worker.
+Сервер подключён к ядру: сохраняет канонические диапазоны, валидирует результаты назначений и агрегирует все части. HTTP-протокол описан в [контракте worker](worker-contract.md). `worker/` включён в тот же `server/settings.gradle.kts` отдельным подпроектом и использует ту же зависимость для расчёта диапазона; [сборка и запуск](worker.md). У библиотеки обычный JAR `numerical-core/build/libs/lansolver-numerical-core.jar`; исполняемый worker — отдельный `worker/build/libs/lansolver-worker.jar`.
 
 Локальный пример (без сети):
 

@@ -51,7 +51,10 @@ public final class TaskModel {
             String receivedAt,
             Double sum,
             Long elapsedMs,
-            Failure error) {}
+            Failure error,
+            String deadlineAt) {}
+
+    public record Eligibility(String nodeId, boolean eligible, String reason) {}
 
     public record Job(
             String jobId,
@@ -68,7 +71,10 @@ public final class TaskModel {
             String finishedAt,
             Double result,
             Failure error,
-            List<Subtask> subtasks) {}
+            List<Subtask> subtasks,
+            String waitingReason,
+            List<Eligibility> eligibility,
+            String deadlineAt) {}
 
     public record Registration(
             String instanceId, String workerVersion, String moduleId, String moduleVersion) {}

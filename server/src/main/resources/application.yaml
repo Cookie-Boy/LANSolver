@@ -20,3 +20,9 @@ lanmeter:
   stale-after-seconds: ${LANSOLVER_STALE_AFTER_SECONDS:30}
   retention-days: ${LANSOLVER_RETENTION_DAYS:7}
   cleanup-interval-ms: ${LANSOLVER_CLEANUP_INTERVAL_MS:3600000}
+lansolver:
+  tasks:
+    min-available-bytes: ${LANSOLVER_WORKER_MIN_AVAILABLE_BYTES:134217728}
+    job-timeout-seconds: ${LANSOLVER_JOB_TIMEOUT_SECONDS:600}
+    assignment-timeout-seconds: ${LANSOLVER_ASSIGNMENT_TIMEOUT_SECONDS:120}
+    maintenance-interval-ms: ${LANSOLVER_TASK_MAINTENANCE_INTERVAL_MS:1000}

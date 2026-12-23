@@ -1,11 +1,12 @@
 openapi: 3.1.0
 info:
   title: LANSolver HTTP contract
-  version: 1.1.0
-  description: Реализованы мониторинг и серверные задачи pi-midpoint v1. JSON-объекты закрыты, тело до 256 KiB,
-    application/json UTF-8, строгие UUID v4. HTTP без аутентификации для доверенной LAN. Сессия worker — идентификатор
-    поколения процесса, не защита доступа. Deadline и автоматическая терминализация незавершённых Job при сбоях
-    будут добавлены позднее; текущая версия отклоняет старые/просроченные сессии и не переназначает части.
+  version: 1.2.0
+  description: Реализованы мониторинг, серверные задачи pi-midpoint v1, ресурсный допуск и обработка отказов. Глобальный
+    FIFO одной Job; свежие метрики/heartbeat, доступная RAM и один слот на узел. Job/Assignment имеют сохранённые
+    deadlines; потеря worker и перезапуск приводят к FAILED без переназначения. JSON закрыт, до256 KiB UTF-8 application/json,
+    lowercase UUID v4. HTTP для доверенной LAN без аутентификации. Входы worker сохранены; выходы Job/Assignment
+    расширены совместимыми полями.
 servers:
 - url: http://localhost:8080
   description: В LAN заменить localhost на адрес Linux-сервера.
@@ -390,8 +391,9 @@ paths:
       tags:
       - Tasks
       summary: Создать задачу и сохранить канонические части
-      description: Создание Job/Subtask атомарно. Выбранные узлы, maxWorkers и совместимый модуль учитываются сразу;
-        допуск по свежим метрикам/RAM будет добавлен позднее. Повтор POST создаёт новую Job.
+      description: Атомарно сохраняет Job и канонические части. nodeIds должны существовать; недоступные ресурсы
+        не отклоняют создание — Job ожидает до общего deadline. POST не идемпотентен. deadlineAt фиксируется при
+        создании; причины ожидания в waitingReason/eligibility.
       responses:
         '201':
           description: Создать задачу и сохранить канонические части
@@ -568,8 +570,9 @@ paths:
       tags:
       - Tasks
       summary: Worker отдельно от телеметрии Node
-      description: Не более limit записей, registeredAt DESC, nodeId ASC. state/reason вычисляются при чтении. IDLE
-        ещё не гарантирует допуск по метрикам.
+      description: Состояние слота/сессии отдельно от телеметрии. При IDLE reason может содержать причину ресурсного
+        недопуска; null означает, что worker пригоден по ресурсам, но очередь/выбранные Node/maxWorkers проверяются
+        при claim.
       responses:
         '200':
           description: Worker отдельно от телеметрии Node
@@ -619,10 +622,11 @@ paths:
       tags:
       - Tasks
       summary: Зарегистрировать или точно повторить регистрацию экземпляра
-      description: 200 и server-generated sessionId. Точный повтор живого instanceId с теми же полями возвращает
-        ту же сессию без продления heartbeat. После истечения 20 с или перезапуска сервера новая сессия выдаётся
-        только свободному узлу. Занятый старый слот не перехватывается; автоматическая обработка отказов — будущий
-        этап. UUID/сессия не аутентифицируют узел.
+      description: 200 с server-generated sessionId; точный повтор живого instanceId сохраняет сессию и не продлевает
+        heartbeat. Другой живой процесс отклоняется. После истечения сессии старое активное назначение завершает
+        Job с WORKER_LOST, старый слот очищается; регистрация получает новую сессию. При перезапуске сервера незавершённые
+        Job получают SERVER_RESTARTED, старые слоты очищаются и требуется новая регистрация. Worker перерегистрируется
+        только после окончания собственного compute.
       responses:
         '200':
           description: Зарегистрировать или точно повторить регистрацию экземпляра
@@ -803,10 +807,11 @@ paths:
       tags:
       - Tasks
       summary: Атомарно получить часть или повторить текущее назначение
-      description: Повтор claim до результата возвращает то же назначение. Один слот на worker, одно назначение
-        на Subtask, без переназначения. Из подходящих по выбранному nodeId и maxWorkers Job выбирается первая по
-        FIFO с доступной частью; номер части минимальный. Проверки RAM/свежей телеметрии пока отсутствуют. claim
-        не продлевает heartbeat.
+      description: Под блокировкой H2 проверяются сроки/сессия, текущий слот, глобальная первая незавершённая Job,
+        выбранный nodeId/maxWorkers, совместимость модуля, свежесть последней телеметрии и известная available RAM
+        ≥ порога (по умолчанию134217728 B). Повтор активного claim возвращает то же назначение без новой проверки
+        метрик. Новая выдача не продлевает heartbeat. deadlineAt назначения сохраняется при выдаче (по умолчанию+120
+        с); общий deadline Job действует независимо. Причины 204 доступны в Job.eligibility/waitingReason и Worker.reason.
       responses:
         '200':
           description: Атомарно получить часть или повторить текущее назначение
@@ -897,11 +902,12 @@ paths:
       tags:
       - Tasks
       summary: Принять успешный результат или вычислительную ошибку ровно один раз
-      description: Проверка сессии выполняется до проверки повтора. Точный повтор в актуальной живой сессии возвращает
-        неизменный receipt и не меняет прогресс/сумму. На успехе слот освобождается, после всех частей агрегируется
-        итог. Ошибка FAILED терминально завершает Job и прерывает оставшиеся части; другие работающие узлы сохраняют
-        слоты до heartbeat IDLE. Результат ABORTED/старой сессии не принимается. Восстановление Job после потери
-        worker/перезапуска и deadline ещё не реализовано.
+      description: Перед операцией атомарно проверяются сроки Job/назначений и heartbeat. Просроченная Job получает
+        JOB_TIMEOUT, часть SUBTASK_TIMEOUT, потеря worker WORKER_LOST; незавершённые назначения ABORTED. Эти переходы
+        сохраняются даже при409 для позднего результата. Для принятого результата точный повтор актуальной живой
+        сессии возвращает тот же receipt и не меняет прогресс. Другие данные RESULT_CONFLICT. При ошибке живой worker
+        сохраняет слот до фактического окончания compute/heartbeat IDLE; старые сессии отвергаются. Автоматического
+        переназначения нет.
       responses:
         '200':
           description: Принять успешный результат или вычислительную ошибку ровно один раз
@@ -1560,9 +1566,9 @@ components:
           minLength: 1
           maxLength: 1024
           pattern: \S
-      description: 'Сейчас сервер сохраняет COMPUTATION_FAILED. Код серверной причины расширяем: обработка deadline/потери
-        worker/перезапуска будет добавлена позднее. Клиент должен показывать неизвестный ему code/message как ошибку,
-        а не терять запись Job. Worker пока отправляет только TaskComputationFailure.'
+      description: 'Серверные причины: COMPUTATION_FAILED, JOB_TIMEOUT, SUBTASK_TIMEOUT, WORKER_LOST, SERVER_RESTARTED.
+        Worker отправляет только TaskComputationFailure. Код расширяем; неизвестный клиенту code/message нужно показывать
+        как ошибку.'
     TaskResult:
       oneOf:
       - type: object
@@ -1632,6 +1638,7 @@ components:
       - sum
       - elapsedMs
       - error
+      - deadlineAt
       properties:
         assignmentId: *id001
         jobId: *id001
@@ -1682,9 +1689,12 @@ components:
           anyOf:
           - $ref: '#/components/schemas/TaskFailure'
           - type: 'null'
-      description: Неизменяемые идентификаторы и диапазон принадлежат сохранённым Job/Subtask. startInclusive включительно,
-        endExclusive исключительно, partIndex с нуля. claim возвращает status=ACTIVE; receivedAt/sum/elapsedMs/error
-        при выдаче null. ABORTED — назначение прервано терминальной ошибкой другой части; его результат не принимается.
+        deadlineAt:
+          $ref: '#/components/schemas/Timestamp'
+      description: Сохранённые идентификаторы/канонический диапазон и deadlineAt. Claim возвращает ACTIVE. При серверном
+        отказе Job незавершённое назначение становится ABORTED и поздний result отклоняется. У живого worker слот
+        удерживается до heartbeat IDLE после фактического завершения compute. На истечении сессии/перезапуске старый
+        слот освобождается, старая сессия не принимается.
     TaskSubtask:
       type: object
       additionalProperties: false
@@ -1740,6 +1750,9 @@ components:
       - result
       - error
       - subtasks
+      - deadlineAt
+      - waitingReason
+      - eligibility
       properties:
         jobId: *id001
         moduleId: *id002
@@ -1787,9 +1800,29 @@ components:
             $ref: '#/components/schemas/TaskSubtask'
           minItems: 1
           maxItems: 128
-      description: completedParts считает только принятые успешные части, не попытки HTTP. SUCCEEDED после всех
-        parts; result=aggregate (сумма по partIndex, делённая на steps). FAILED терминален, result=null; ранее принятые
-        части и ошибка сохраняются. nodeIds отсортированы. Ожидание без worker не является ошибкой в C:4.
+        deadlineAt:
+          $ref: '#/components/schemas/Timestamp'
+        waitingReason:
+          anyOf:
+          - type: string
+            enum:
+            - OTHER_JOB_ACTIVE
+            - MAX_WORKERS
+            - RESULTS_PENDING
+            - AWAITING_CLAIM
+            - NO_ELIGIBLE_WORKERS
+          - type: 'null'
+        eligibility:
+          type: array
+          minItems: 1
+          maxItems: 128
+          items:
+            $ref: '#/components/schemas/TaskEligibility'
+      description: 'Одна незавершённая Job обслуживается по глобальному FIFO; следующие ожидают OTHER_JOB_ACTIVE,
+        даже если у них есть отдельные свободные узлы. waitingReason/eligibility вычисляются при чтении и не резервируют
+        слот. deadlineAt сохраняется при создании (по умолчанию createdAt+600 с, включает очередь); terminal Job:
+        waitingReason=null, eligibility.reason=JOB_TERMINAL. FAILED не меняется последующими таймерами; ранее принятые
+        части и результаты сохраняются.'
     TaskJobList:
       type: object
       additionalProperties: false
@@ -1851,6 +1884,11 @@ components:
             - ASSIGNMENT_ABORTED
             - SESSION_EXPIRED
             - SERVER_RESTARTED
+            - METRICS_MISSING
+            - METRICS_STALE
+            - RAM_UNKNOWN
+            - RAM_INSUFFICIENT
+            - MODULE_MISMATCH
           - type: 'null'
         heartbeatIntervalSeconds:
           type: integer
@@ -1858,10 +1896,9 @@ components:
         sessionTimeoutSeconds:
           type: integer
           const: 20
-      description: Состояние оценивается по серверному времени при чтении. lastHeartbeatAt устанавливается при новой
-        регистрации и heartbeat; повтор регистрации/claim/result его не продлевает. Сессия жива при возрасте ≤20
-        с. IDLE означает свободный слот протокола; это ещё не проверка свежих метрик/RAM (следующий этап). sessionId
-        различает экземпляры и не является аутентификацией.
+      description: state=IDLE обозначает свободный слот. reason=null — ресурсный допуск возможен; METRICS_MISSING/METRICS_STALE/RAM_UNKNOWN/RAM_INSUFFICIENT/MODULE_MISMATCH
+        объясняют недопуск даже при IDLE. Выбор Job/maxWorkers учитывается отдельно в Job.eligibility. Heartbeat
+        каждые 5 с, допустимый возраст ≤20 с; claim/result/повтор регистрации его не продлевают. Сессия не аутентификация.
     TaskWorkerList:
       type: object
       additionalProperties: false
@@ -1938,6 +1975,40 @@ components:
           minLength: 1
           maxLength: 1024
           pattern: \S
+    TaskEligibility:
+      type: object
+      additionalProperties: false
+      required:
+      - nodeId
+      - eligible
+      - reason
+      properties:
+        nodeId:
+          $ref: '#/components/schemas/Uuid'
+        eligible:
+          type: boolean
+        reason:
+          anyOf:
+          - type: string
+            enum:
+            - BUSY
+            - ASSIGNMENT_ABORTED
+            - SESSION_EXPIRED
+            - SERVER_RESTARTED
+            - METRICS_MISSING
+            - METRICS_STALE
+            - RAM_UNKNOWN
+            - RAM_INSUFFICIENT
+            - MODULE_MISMATCH
+            - WORKER_NOT_REGISTERED
+            - JOB_TERMINAL
+            - OTHER_JOB_ACTIVE
+            - MAX_WORKERS
+            - RESULTS_PENDING
+          - type: 'null'
+      description: Оценка для выбранного узла при чтении Job. eligible=true только при reason=null. Сначала учитывается
+        порядок Job и maxWorkers/наличие свободной части, затем сессия/слот/модуль/метрики/RAM. Это наблюдение,
+        не резервирование.
   examples:
     node-info:
       summary: node-info
@@ -2015,6 +2086,12 @@ components:
       externalValue: ./examples/task-worker-list.json
     task-error:
       externalValue: ./examples/task-error.json
+    task-job-timeout:
+      externalValue: ./examples/task-job-timeout.json
+    task-job-worker-lost:
+      externalValue: ./examples/task-job-worker-lost.json
+    task-job-subtask-timeout:
+      externalValue: ./examples/task-job-subtask-timeout.json
   responses:
     BadRequest:
       description: '400: Некорректный JSON, поле, диапазон, UUID или параметры. code=BAD_REQUEST.'

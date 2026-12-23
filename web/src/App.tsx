@@ -33,6 +33,7 @@ import {
   Tooltip,
   Typography,
 } from '@mui/material';
+import { TasksPage, TaskPage } from './Tasks.tsx';
 import type { QueryState } from './polling.ts';
 import { querySummary } from './polling.ts';
 import type { NodeState } from './model.ts';
@@ -839,6 +840,9 @@ export function App() {
             >
               Компьютеры
             </Link>
+            <Link component={RouterLink} to="/jobs" underline="hover" variant="body2">
+              Задачи
+            </Link>
             <Typography
               variant="caption"
               title="Состояние всех запросов текущей страницы"
@@ -912,6 +916,8 @@ export function App() {
       >
         <Routes>
           <Route path="/" element={<Overview shared={shared} />} />
+          <Route path="/jobs" element={<TasksPage shared={shared} />} />
+          <Route path="/jobs/:jobId" element={<TaskPage shared={shared} />} />
           <Route path="/nodes/:nodeId" element={<NodePage shared={shared} />} />
           <Route
             path="*"

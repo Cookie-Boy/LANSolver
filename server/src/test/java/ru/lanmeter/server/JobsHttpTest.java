@@ -26,6 +26,10 @@ import java.util.UUID;
 class JobsHttpTest {
     private static final JsonMapper JSON = JsonMapper.builder().build();
     @LocalServerPort int port;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    org.springframework.jdbc.core.JdbcTemplate jdbc;
+
     @org.springframework.beans.factory.annotation.Autowired TelemetryHttpTest.MutableClock clock;
 
     @org.springframework.boot.test.context.TestConfiguration
@@ -39,7 +43,12 @@ class JobsHttpTest {
 
     @org.junit.jupiter.api.BeforeEach
     void resetClock() {
-        clock.at = java.time.Instant.parse("2026-12-22T09:00:00Z");
+        jdbc.update("DELETE FROM assignments");
+        jdbc.update("DELETE FROM subtasks");
+        jdbc.update("DELETE FROM job_nodes");
+        jdbc.update("DELETE FROM jobs");
+        jdbc.update("DELETE FROM workers");
+        clock.at = java.time.Instant.parse("2026-12-23T09:00:00Z");
     }
 
     @org.junit.jupiter.api.BeforeAll
@@ -53,23 +62,25 @@ class JobsHttpTest {
         String schema =
                 response.statusCode() >= 400
                         ? "TaskError"
-                        : path.startsWith("/nodes/")
-                                ? "NodeDetail"
-                                : path.startsWith("/modules")
-                                        ? "TaskModuleList"
-                                        : path.equals("/jobs") && method.equals("POST")
-                                                        || path.startsWith("/jobs/")
-                                                ? "TaskJob"
-                                                : path.startsWith("/jobs")
-                                                        ? "TaskJobList"
-                                                        : path.startsWith("/assignments/")
-                                                                ? "TaskReceipt"
-                                                                : path.endsWith("/claim")
-                                                                        ? "TaskAssignment"
-                                                                        : path.startsWith(
-                                                                                        "/workers/")
-                                                                                ? "TaskWorker"
-                                                                                : "TaskWorkerList";
+                        : path.endsWith("/measurements")
+                                ? "Receipt"
+                                : path.startsWith("/nodes/")
+                                        ? "NodeDetail"
+                                        : path.startsWith("/modules")
+                                                ? "TaskModuleList"
+                                                : path.equals("/jobs") && method.equals("POST")
+                                                                || path.startsWith("/jobs/")
+                                                        ? "TaskJob"
+                                                        : path.startsWith("/jobs")
+                                                                ? "TaskJobList"
+                                                                : path.startsWith("/assignments/")
+                                                                        ? "TaskReceipt"
+                                                                        : path.endsWith("/claim")
+                                                                                ? "TaskAssignment"
+                                                                                : path.startsWith(
+                                                                                                "/workers/")
+                                                                                        ? "TaskWorker"
+                                                                                        : "TaskWorkerList";
         var line = JSON.createObjectNode();
         line.put("schema", schema);
         line.set("body", JSON.readTree(response.body()));
@@ -105,7 +116,7 @@ class JobsHttpTest {
         return JSON.readTree(response.body());
     }
 
-    private String node() throws Exception {
+    private String rawNode() throws Exception {
         String id = UUID.randomUUID().toString();
         json(
                 send(
@@ -114,6 +125,12 @@ class JobsHttpTest {
                         Files.readString(Path.of("../docs/examples/node-info.json"))),
                 200);
         return id;
+    }
+
+    private String node() throws Exception {
+        String node = rawNode();
+        metrics(node, 134217728L);
+        return node;
     }
 
     private String jobBody(String node, String steps, String parts) {
@@ -382,9 +399,7 @@ class JobsHttpTest {
                         404));
         clock.at = clock.at.plusSeconds(21);
         assertEquals("SESSION_EXPIRED", code("PUT", target, result(node, session, 12), 409));
-        assertEquals(
-                "WORKER_BUSY",
-                code("PUT", "/workers/" + node, registration(UUID.randomUUID().toString()), 409));
+        json(send("PUT", "/workers/" + node, registration(UUID.randomUUID().toString())), 200);
         assertEquals(
                 0,
                 json(send("GET", "/jobs/" + job.get("jobId").asString(), null), 200)
@@ -426,6 +441,16 @@ class JobsHttpTest {
                             .asInt());
             var next = json(send("POST", "/workers/" + other + "/claim", session(t)), 200);
             assertEquals(1, next.get("partIndex").asInt());
+            double remaining =
+                    ru.lansolver.numerics.PiIntegral.compute(
+                                    new ru.lansolver.numerics.PiIntegral.Range(1001, 1, 501, 1001))
+                            .sum();
+            json(
+                    send(
+                            "PUT",
+                            "/assignments/" + next.get("assignmentId").asString() + "/result",
+                            result(other, t, remaining)),
+                    200);
             // Запоздавший heartbeat принятого результата не отнимает освободившийся слот.
             assertEquals(
                     "IDLE",
@@ -536,5 +561,200 @@ class JobsHttpTest {
                         .get("result")
                         .asDouble(),
                 1e-15);
+    }
+
+    private void metrics(String node, Long available) throws Exception {
+        var body =
+                (tools.jackson.databind.node.ObjectNode)
+                        JSON.readTree(
+                                Files.readString(
+                                        Path.of("../docs/examples/measurement-linux.json")));
+        body.put("measurementId", UUID.randomUUID().toString());
+        var ram = (tools.jackson.databind.node.ObjectNode) body.get("memory");
+        if (available == null) ram.putNull("availableBytes");
+        else ram.put("availableBytes", available);
+        ram.putNull("freeBytes");
+        json(send("POST", "/nodes/" + node + "/measurements", body.toString()), 201);
+    }
+
+    @Test
+    void admissionExplainsMissingStaleAndInsufficientResourcesAndKeepsGlobalFifo()
+            throws Exception {
+        String n = rawNode(), s = register(n);
+        var first = json(send("POST", "/jobs", jobBody(n, "10", "1")), 201);
+        assertEquals("METRICS_MISSING", first.get("eligibility").get(0).get("reason").asString());
+        assertEquals(204, send("POST", "/workers/" + n + "/claim", session(s)).statusCode());
+        metrics(n, null);
+        assertEquals(
+                "RAM_UNKNOWN",
+                json(send("POST", "/workers/" + n + "/heartbeat", heartbeat(s, "IDLE", null)), 200)
+                        .get("reason")
+                        .asString());
+        clock.at = clock.at.plusMillis(1);
+        metrics(n, 134217727L);
+        assertEquals(204, send("POST", "/workers/" + n + "/claim", session(s)).statusCode());
+        assertEquals(
+                "RAM_INSUFFICIENT",
+                json(send("GET", "/jobs/" + first.get("jobId").asString(), null), 200)
+                        .get("eligibility")
+                        .get(0)
+                        .get("reason")
+                        .asString());
+        clock.at = clock.at.plusMillis(1);
+        metrics(n, 134217728L);
+        String n2 = node(), s2 = register(n2);
+        metrics(n2, 134217728L);
+        var second = json(send("POST", "/jobs", jobBody(n2, "10", "1")), 201);
+        assertEquals("OTHER_JOB_ACTIVE", second.get("waitingReason").asString());
+        assertEquals(204, send("POST", "/workers/" + n2 + "/claim", session(s2)).statusCode());
+        var a = json(send("POST", "/workers/" + n + "/claim", session(s)), 200);
+        assertEquals(first.get("jobId"), a.get("jobId"));
+        json(
+                send(
+                        "PUT",
+                        "/assignments/" + a.get("assignmentId").asString() + "/result",
+                        result(n, s, 30)),
+                200);
+        assertEquals(
+                second.get("jobId"),
+                json(send("POST", "/workers/" + n2 + "/claim", session(s2)), 200).get("jobId"));
+    }
+
+    private JsonNode getJob(JsonNode job) throws Exception {
+        return json(send("GET", "/jobs/" + job.get("jobId").asString(), null), 200);
+    }
+
+    @Test
+    void queuedDeadlineIsTerminalWithoutEligibleWorker() throws Exception {
+        String node = rawNode();
+        var job = json(send("POST", "/jobs", jobBody(node, "10", "2")), 201);
+        assertEquals(
+                "WORKER_NOT_REGISTERED", job.get("eligibility").get(0).get("reason").asString());
+        assertEquals(
+                clock.at.plusSeconds(600),
+                java.time.Instant.parse(job.get("deadlineAt").asString()));
+        clock.at = clock.at.plusSeconds(600);
+        var failed = getJob(job);
+        assertEquals("FAILED", failed.get("status").asString());
+        assertEquals("JOB_TIMEOUT", failed.get("error").get("code").asString());
+        assertTrue(failed.get("startedAt").isNull());
+        assertEquals("ABORTED", failed.get("subtasks").get(0).get("status").asString());
+    }
+
+    @Test
+    void lostHeartbeatFailsJobEvenWhenResultRequestIsRejectedAndReleasesStaleSlot()
+            throws Exception {
+        String node = node(), s = register(node);
+        var job = json(send("POST", "/jobs", jobBody(node, "10", "1")), 201);
+        var a = json(send("POST", "/workers/" + node + "/claim", session(s)), 200);
+        clock.at = clock.at.plusSeconds(21);
+        assertEquals(
+                "SESSION_EXPIRED",
+                code(
+                        "PUT",
+                        "/assignments/" + a.get("assignmentId").asString() + "/result",
+                        result(node, s, 30),
+                        409));
+        var failed = getJob(job);
+        assertEquals("FAILED", failed.get("status").asString());
+        assertEquals("WORKER_LOST", failed.get("error").get("code").asString());
+        assertEquals(0, failed.get("completedParts").asInt());
+        String replacement = register(node);
+        assertNotEquals(s, replacement);
+        assertEquals(
+                "SESSION_STALE",
+                code(
+                        "PUT",
+                        "/assignments/" + a.get("assignmentId").asString() + "/result",
+                        result(node, s, 30),
+                        409));
+        assertEquals(
+                204,
+                send("POST", "/workers/" + node + "/claim", session(replacement)).statusCode());
+    }
+
+    @Test
+    void assignmentDeadlineRejectsLateResultAndRetainsLiveSlotUntilIdle() throws Exception {
+        String node = node(), s = register(node);
+        var job = json(send("POST", "/jobs", jobBody(node, "10", "2")), 201);
+        var a = json(send("POST", "/workers/" + node + "/claim", session(s)), 200);
+        String assignment = a.get("assignmentId").asString();
+        assertEquals(
+                clock.at.plusSeconds(120), java.time.Instant.parse(a.get("deadlineAt").asString()));
+        for (int i = 0; i < 6; i++) {
+            clock.at = clock.at.plusSeconds(19);
+            json(
+                    send(
+                            "POST",
+                            "/workers/" + node + "/heartbeat",
+                            heartbeat(s, "BUSY", assignment)),
+                    200);
+        }
+        clock.at = clock.at.plusSeconds(6);
+        assertEquals(
+                "ASSIGNMENT_INACTIVE",
+                code("PUT", "/assignments/" + assignment + "/result", result(node, s, 15), 409));
+        assertEquals("SUBTASK_TIMEOUT", getJob(job).get("error").get("code").asString());
+        assertEquals(
+                "ASSIGNMENT_ABORTED",
+                json(
+                                send(
+                                        "POST",
+                                        "/workers/" + node + "/heartbeat",
+                                        heartbeat(s, "BUSY", assignment)),
+                                200)
+                        .get("reason")
+                        .asString());
+        assertEquals(
+                "ASSIGNMENT_INACTIVE",
+                code("POST", "/workers/" + node + "/claim", session(s), 409));
+        json(send("POST", "/workers/" + node + "/heartbeat", heartbeat(s, "IDLE", null)), 200);
+        metrics(node, 134217728L);
+        var next = json(send("POST", "/jobs", jobBody(node, "10", "1")), 201);
+        assertEquals(
+                next.get("jobId"),
+                json(send("POST", "/workers/" + node + "/claim", session(s)), 200).get("jobId"));
+        assertEquals("SUBTASK_TIMEOUT", getJob(job).get("error").get("code").asString());
+    }
+
+    @Test
+    void staleTelemetryCannotBeReplacedByFreshHeartbeat() throws Exception {
+        String node = node(), s = register(node);
+        var job = json(send("POST", "/jobs", jobBody(node, "10", "1")), 201);
+        clock.at = clock.at.plusSeconds(19);
+        json(send("POST", "/workers/" + node + "/heartbeat", heartbeat(s, "IDLE", null)), 200);
+        clock.at = clock.at.plusSeconds(12);
+        var worker =
+                json(
+                        send("POST", "/workers/" + node + "/heartbeat", heartbeat(s, "IDLE", null)),
+                        200);
+        assertEquals("IDLE", worker.get("state").asString());
+        assertEquals("METRICS_STALE", worker.get("reason").asString());
+        assertEquals(204, send("POST", "/workers/" + node + "/claim", session(s)).statusCode());
+        metrics(node, 134217728L);
+        assertEquals(
+                job.get("jobId"),
+                json(send("POST", "/workers/" + node + "/claim", session(s)), 200).get("jobId"));
+    }
+
+    @Test
+    void maintenanceFailsLostWorkerWithoutAnyClientPolling() throws Exception {
+        String node = node(), s = register(node);
+        var job = json(send("POST", "/jobs", jobBody(node, "10", "1")), 201);
+        json(send("POST", "/workers/" + node + "/claim", session(s)), 200);
+        clock.at = clock.at.plusSeconds(21);
+        long until = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(4);
+        String status;
+        do {
+            status =
+                    jdbc.queryForObject(
+                            "SELECT status FROM jobs WHERE job_id=?",
+                            String.class,
+                            job.get("jobId").asString());
+            if (status.equals("FAILED")) break;
+            Thread.sleep(25);
+        } while (System.nanoTime() < until);
+        assertEquals("FAILED", status);
+        assertEquals("WORKER_LOST", getJob(job).get("error").get("code").asString());
     }
 }

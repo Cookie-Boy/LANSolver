@@ -44,8 +44,8 @@ class SchemaTest {
         new Schema(source, jdbc);
         assertEquals(first, store.get(id));
         assertEquals(
-                2, jdbc.queryForObject("SELECT MAX(version) FROM schema_version", Integer.class));
-        jdbc.update("INSERT INTO schema_version VALUES(3)");
+                3, jdbc.queryForObject("SELECT MAX(version) FROM schema_version", Integer.class));
+        jdbc.update("INSERT INTO schema_version VALUES(4)");
         assertThrows(IllegalStateException.class, () -> new Schema(source, jdbc));
         assertEquals(first, store.get(id));
         jdbc.execute("SHUTDOWN");

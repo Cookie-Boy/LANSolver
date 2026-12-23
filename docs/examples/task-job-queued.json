@@ -40,5 +40,14 @@
       "status": "PENDING",
       "assignment": null
     }
+  ],
+  "deadlineAt": "2026-12-22T09:10:00.000Z",
+  "waitingReason": "NO_ELIGIBLE_WORKERS",
+  "eligibility": [
+    {
+      "nodeId": "86cb13b8-1856-4ed6-9686-4323e0703dec",
+      "eligible": false,
+      "reason": "WORKER_NOT_REGISTERED"
+    }
   ]
 }

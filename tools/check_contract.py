@@ -109,19 +109,31 @@ def semantic_rules(name, value):
                     and metric["lastReceivedAt"] is None
                 )
     elif name == "TaskAssignment":
+        assert timestamp(value["deadlineAt"]) > timestamp(value["assignedAt"])
         length = value["endExclusive"] - value["startInclusive"]
         assert 0 <= value["partIndex"] < value["parts"] <= min(value["steps"], 128)
         assert length > 0 and value["endExclusive"] <= value["steps"]
         if value["status"] == "SUCCEEDED":
             assert value["error"] is None and value["receivedAt"] is not None
-            assert math.isfinite(value["sum"]) and 2 * length <= value["sum"] <= 4 * length
+            assert (
+                math.isfinite(value["sum"]) and 2 * length <= value["sum"] <= 4 * length
+            )
             assert value["elapsedMs"] is not None
         elif value["status"] == "FAILED":
             assert value["sum"] is None and value["error"] is not None
             assert value["receivedAt"] is not None and value["elapsedMs"] is not None
         else:
-            assert all(value[key] is None for key in ("sum", "error", "receivedAt", "elapsedMs"))
+            assert all(
+                value[key] is None
+                for key in ("sum", "error", "receivedAt", "elapsedMs")
+            )
     elif name == "TaskJob":
+        assert timestamp(value["deadlineAt"]) > timestamp(value["createdAt"])
+        assert [e["nodeId"] for e in value["eligibility"]] == value["nodeIds"]
+        assert all(e["eligible"] == (e["reason"] is None) for e in value["eligibility"])
+        assert (value["waitingReason"] is None) == (
+            value["status"] in ("SUCCEEDED", "FAILED")
+        )
         assert value["parts"] <= min(value["steps"], 128)
         assert value["maxWorkers"] <= min(2, len(value["nodeIds"]))
         assert value["nodeIds"] == sorted(set(value["nodeIds"]))
@@ -132,19 +144,25 @@ def semantic_rules(name, value):
         assert subtasks[-1]["endExclusive"] == value["steps"]
         for left, right in zip(subtasks, subtasks[1:]):
             assert left["endExclusive"] == right["startInclusive"]
-        assert value["completedParts"] == sum(s["status"] == "SUCCEEDED" for s in subtasks)
+        assert value["completedParts"] == sum(
+            s["status"] == "SUCCEEDED" for s in subtasks
+        )
         for part in subtasks:
             a = part["assignment"]
             if a is None:
                 assert part["status"] in ("PENDING", "ABORTED")
             else:
                 semantic_rules("TaskAssignment", a)
-                assert a["jobId"] == value["jobId"] and a["subtaskId"] == part["subtaskId"]
+                assert (
+                    a["jobId"] == value["jobId"] and a["subtaskId"] == part["subtaskId"]
+                )
                 assert a["nodeId"] in value["nodeIds"] and a["steps"] == value["steps"]
                 assert a["parts"] == value["parts"]
                 for key in ("partIndex", "startInclusive", "endExclusive"):
                     assert a[key] == part[key]
-                assert part["status"] == ("RUNNING" if a["status"] == "ACTIVE" else a["status"])
+                assert part["status"] == (
+                    "RUNNING" if a["status"] == "ACTIVE" else a["status"]
+                )
         if value["status"] == "SUCCEEDED":
             assert value["completedParts"] == value["parts"]
             assert value["error"] is None and math.isfinite(value["result"])
@@ -161,7 +179,15 @@ def semantic_rules(name, value):
             semantic_rules(item_schema, item)
     elif name == "TaskWorker":
         if value["state"] == "IDLE":
-            assert value["assignmentId"] is None and value["reason"] is None
+            assert value["assignmentId"] is None
+            assert value["reason"] in (
+                None,
+                "METRICS_MISSING",
+                "METRICS_STALE",
+                "RAM_UNKNOWN",
+                "RAM_INSUFFICIENT",
+                "MODULE_MISMATCH",
+            )
         if value["state"] == "BUSY":
             assert value["assignmentId"] is not None
             assert value["reason"] in ("BUSY", "ASSIGNMENT_ABORTED")

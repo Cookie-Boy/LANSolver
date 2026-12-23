@@ -28,5 +28,8 @@
   "task-modules.json": "TaskModuleList",
   "task-job-list.json": "TaskJobList",
   "task-worker-list.json": "TaskWorkerList",
-  "task-error.json": "TaskError"
+  "task-error.json": "TaskError",
+  "task-job-timeout.json": "TaskJob",
+  "task-job-worker-lost.json": "TaskJob",
+  "task-job-subtask-timeout.json": "TaskJob"
 }

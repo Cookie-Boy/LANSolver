@@ -15,9 +15,9 @@ public final class Schema {
         Integer version =
                 jdbc.queryForObject(
                         "SELECT COALESCE(MAX(version),0) FROM schema_version", Integer.class);
-        if (version == null || version < 0 || version > 2)
+        if (version == null || version < 0 || version > 3)
             throw new IllegalStateException("Unsupported LANSolver database version: " + version);
-        for (int next = version + 1; next <= 2; next++) {
+        for (int next = version + 1; next <= 3; next++) {
             new ResourceDatabasePopulator(new ClassPathResource("db/V" + next + ".sql"))
                     .execute(source);
             jdbc.update("INSERT INTO schema_version(version) VALUES(?)", next);

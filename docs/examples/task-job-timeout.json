@@ -1,0 +1,48 @@
+{
+  "jobId": "cc016f60-08b1-466a-bc66-874106b3aa73",
+  "moduleId": "pi-midpoint",
+  "moduleVersion": "1",
+  "steps": 10,
+  "parts": 2,
+  "maxWorkers": 1,
+  "nodeIds": [
+    "d5f31739-c4b5-4712-8d99-be1fb16c4ae9"
+  ],
+  "status": "FAILED",
+  "completedParts": 0,
+  "createdAt": "2026-12-23T09:00:00.000Z",
+  "startedAt": null,
+  "finishedAt": "2026-12-23T09:10:00.000Z",
+  "result": null,
+  "error": {
+    "code": "JOB_TIMEOUT",
+    "message": "Истёк общий срок задачи"
+  },
+  "subtasks": [
+    {
+      "subtaskId": "f554ca15-cb0d-40b5-b2f6-8101c4b25521",
+      "partIndex": 0,
+      "startInclusive": 0,
+      "endExclusive": 5,
+      "status": "ABORTED",
+      "assignment": null
+    },
+    {
+      "subtaskId": "4075ebad-4eff-4a73-a08d-ff88eacb609a",
+      "partIndex": 1,
+      "startInclusive": 5,
+      "endExclusive": 10,
+      "status": "ABORTED",
+      "assignment": null
+    }
+  ],
+  "waitingReason": null,
+  "eligibility": [
+    {
+      "nodeId": "d5f31739-c4b5-4712-8d99-be1fb16c4ae9",
+      "eligible": false,
+      "reason": "JOB_TERMINAL"
+    }
+  ],
+  "deadlineAt": "2026-12-23T09:10:00.000Z"
+}

@@ -64,7 +64,7 @@ class TelemetryHttpTest {
     }
 
     static final class MutableClock extends Clock {
-        volatile Instant at;
+        volatile Instant at = Instant.parse("2026-12-23T09:00:00Z");
 
         @Override
         public ZoneId getZone() {

@@ -47,7 +47,8 @@
         "error": {
           "code": "COMPUTATION_FAILED",
           "message": "test failure"
-        }
+        },
+        "deadlineAt": "2026-12-22T09:02:00.000Z"
       }
     },
     {
@@ -74,7 +75,8 @@
         "receivedAt": null,
         "sum": null,
         "elapsedMs": null,
-        "error": null
+        "error": null,
+        "deadlineAt": "2026-12-22T09:02:00.000Z"
       }
     },
     {
@@ -84,6 +86,20 @@
       "endExclusive": 10,
       "status": "ABORTED",
       "assignment": null
+    }
+  ],
+  "deadlineAt": "2026-12-22T09:10:00.000Z",
+  "waitingReason": null,
+  "eligibility": [
+    {
+      "nodeId": "7ec98803-5317-462d-a41c-276725278bab",
+      "eligible": false,
+      "reason": "JOB_TERMINAL"
+    },
+    {
+      "nodeId": "bbad1944-025d-4712-8f66-ed303d782a2a",
+      "eligible": false,
+      "reason": "JOB_TERMINAL"
     }
   ]
 }

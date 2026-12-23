@@ -1,0 +1,60 @@
+{
+  "jobId": "2130d293-048d-40d3-a7e2-1d599792dff1",
+  "moduleId": "pi-midpoint",
+  "moduleVersion": "1",
+  "steps": 10,
+  "parts": 1,
+  "maxWorkers": 1,
+  "nodeIds": [
+    "8063c708-c0a0-4617-a909-696eb3fc259c"
+  ],
+  "status": "FAILED",
+  "completedParts": 0,
+  "createdAt": "2026-12-23T09:00:00.000Z",
+  "startedAt": "2026-12-23T09:00:00.000Z",
+  "finishedAt": "2026-12-23T09:00:21.000Z",
+  "result": null,
+  "error": {
+    "code": "WORKER_LOST",
+    "message": "Потерян heartbeat исполнителя"
+  },
+  "subtasks": [
+    {
+      "subtaskId": "b5160d5d-37d1-4aa1-bd27-8dc3de68c851",
+      "partIndex": 0,
+      "startInclusive": 0,
+      "endExclusive": 10,
+      "status": "ABORTED",
+      "assignment": {
+        "assignmentId": "4859248e-69fe-43cf-a477-961a484343d7",
+        "jobId": "2130d293-048d-40d3-a7e2-1d599792dff1",
+        "subtaskId": "b5160d5d-37d1-4aa1-bd27-8dc3de68c851",
+        "nodeId": "8063c708-c0a0-4617-a909-696eb3fc259c",
+        "sessionId": "8304836e-2b00-4a50-a72b-817f300e6827",
+        "moduleId": "pi-midpoint",
+        "moduleVersion": "1",
+        "steps": 10,
+        "parts": 1,
+        "partIndex": 0,
+        "startInclusive": 0,
+        "endExclusive": 10,
+        "status": "ABORTED",
+        "assignedAt": "2026-12-23T09:00:00.000Z",
+        "receivedAt": null,
+        "sum": null,
+        "elapsedMs": null,
+        "error": null,
+        "deadlineAt": "2026-12-23T09:02:00.000Z"
+      }
+    }
+  ],
+  "waitingReason": null,
+  "eligibility": [
+    {
+      "nodeId": "8063c708-c0a0-4617-a909-696eb3fc259c",
+      "eligible": false,
+      "reason": "JOB_TERMINAL"
+    }
+  ],
+  "deadlineAt": "2026-12-23T09:10:00.000Z"
+}
